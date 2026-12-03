@@ -1,6 +1,6 @@
 // Canvas renderer for the two kitchens.
 import { BELT, CAROUSEL, CAROUSEL_POS_SLOTS, beltPoint, carouselPoint, slotAngle, WORLD_W, WORLD_H } from '../game/engine.js';
-import { CHEFS, WORK, RECIPES } from '../game/data.js';
+import { CHEFS, WORK, RECIPES, ACTIONS, STATION_NAMES } from '../game/data.js';
 import { FUR, EYES, SHOULDERS, OL } from '../common/chefs.js';
 import { itemSpriteKey, PART_SPRITE, kitchenBG } from '../common/art.js';
 import { sprites, rasterBG } from './sprites.js';
@@ -8,6 +8,8 @@ import { sprites, rasterBG } from './sprites.js';
 const TAU = Math.PI * 2;
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
+
+const ACTION_COLOR = { cut: '#e8483b', cook: '#f28c28', assemble: '#3dbb7b', bake: '#b8572b', serve: '#f2b318', wash: '#3c94dd' };
 
 const PARTICLE_COLORS = {
   cut: ['#e8483b', '#7fd36b', '#ffe08a', '#fff'],
@@ -30,6 +32,8 @@ export class Renderer {
     this.beltOffset = 0;
     this.pixelScale = 1;
     this.shake = 0;
+    this.mouse = null; // world coords of the mouse, for station labels on hover
+    this.hintFor = () => '';
   }
 
   async resize(cssW, cssH) {
@@ -49,6 +53,11 @@ export class Renderer {
     this.particles = [];
     this.flyers = [];
     this.chefAnim = players.map(() => ({ act: null, actT: 1, cheer: 0, blink: 2 + Math.random() * 3, beam: null, phase: Math.random() * 6 }));
+    this.chefGoal = players.map(() => null);
+    this.chefHop = players.map(() => null);
+    this.chefCur = players.map((_, p) => this.homeSpot(p));
+    this.levelT = 0;
+    this.bubblePop = players.map(() => 0);
   }
 
   // ---------- positions ----------
@@ -71,7 +80,8 @@ export class Renderer {
     return { x: p.x, bottom, top, sc, itemY: top + 104 * sc };
   }
 
-  chefSpot(p) {
+  // Where a chef stands when nothing is waiting for them.
+  homeSpot(p) {
     const e = this.e;
     if (e.kind === 'belt') {
       const own = e.stations.filter((s) => s.owner === p);
@@ -82,10 +92,60 @@ export class Renderer {
       const top = BELT.top - 46 - 230 * sc;
       return { x, y: top + 112 * sc, sc: 0.95 };
     }
-    const q = e.posOwner.indexOf(p);
+    return this.posSpot(e.posOwner.indexOf(p));
+  }
+
+  posSpot(q) {
     const ang = slotAngle(CAROUSEL_POS_SLOTS[q]);
     const pt = carouselPoint(ang, q >= 2 ? 1.04 : 1.1);
     return { x: pt.x, y: pt.y + (q >= 2 ? 30 : 60), sc: 0.9, q };
+  }
+
+  // Where a chef must stand to work on a station.
+  stationSpot(p, st) {
+    const e = this.e;
+    if (e.kind === 'belt') {
+      const sc = this.stationScale();
+      const top = BELT.top - 46 - 230 * sc;
+      return { x: st.x, y: top + 112 * sc, sc: 0.95 };
+    }
+    for (let q = 0; q < CAROUSEL_POS_SLOTS.length; q++) {
+      if (e.posOwner[q] === p && e.stationAtPos(q) === st) return this.posSpot(q);
+    }
+    return null;
+  }
+
+  // The chef hops to the station whose item is waiting, so it is always clear where the button acts.
+  updateChefs(dt) {
+    const e = this.e;
+    this.players.forEach((_, p) => {
+      const tg = e.finished ? null : e.targetFor(p);
+      let goal = tg && tg.prio >= 0 ? this.stationSpot(p, tg.station) : null;
+      if (!goal) goal = this.chefGoal[p] || this.homeSpot(p);
+      const prev = this.chefGoal[p];
+      if (!prev || Math.hypot(prev.x - goal.x, prev.y - goal.y) > 4) {
+        const from = { ...(this.chefCur[p] || goal) };
+        const d = Math.hypot(from.x - goal.x, from.y - goal.y);
+        this.chefHop[p] = d > 4 ? { from, t: 0, dur: Math.min(0.42, 0.2 + d / 4000) } : null;
+        this.chefGoal[p] = goal;
+      }
+      const hop = this.chefHop[p];
+      if (hop) {
+        hop.t += dt / hop.dur;
+        const k = clamp01(hop.t), ke = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        this.chefCur[p] = {
+          x: lerp(hop.from.x, goal.x, ke), y: lerp(hop.from.y, goal.y, ke) - Math.sin(Math.PI * k) * 70,
+          sc: lerp(hop.from.sc, goal.sc, ke), q: goal.q, hopping: k < 1,
+        };
+        if (k >= 1) this.chefHop[p] = null;
+      } else {
+        this.chefCur[p] = { ...goal };
+      }
+    });
+  }
+
+  chefSpot(p) {
+    return (this.chefCur && this.chefCur[p]) || this.homeSpot(p);
   }
 
   // ---------- events -> effects ----------
@@ -99,6 +159,7 @@ export class Renderer {
         const ca = this.chefAnim[ev.player];
         if (ca) {
           ca.act = ev.action; ca.actT = 0;
+          this.bubblePop[ev.player] = 1;
           const spot = this.chefSpot(ev.player);
           if (Math.abs(spot.x - an.x) > 60 || e.kind !== 'belt') ca.beam = { x: an.x, y: an.itemY, t: 0 };
         }
@@ -164,6 +225,9 @@ export class Renderer {
     if (this.shake > 0) { this.shake -= dt; sx = (Math.random() - 0.5) * 6; sy = (Math.random() - 0.5) * 4; }
     ctx.setTransform(k, 0, 0, k, sx * k, sy * k);
 
+    this.levelT += dt;
+    this.updateChefs(dt);
+    this.hover = this.hoverStation();
     for (const ca of this.chefAnim) {
       ca.actT = Math.min(1, ca.actT + dt / 0.32);
       ca.cheer = Math.max(0, ca.cheer - dt * 0.8);
@@ -176,6 +240,8 @@ export class Renderer {
     else this.drawCarouselScene(dt);
 
     this.drawArrows();
+    this.drawBubbles();
+    this.drawLabels();
     this.drawParticles(dt);
     this.drawFlyers(dt);
   }
@@ -341,7 +407,7 @@ export class Renderer {
       ctx.globalAlpha = 1; ctx.lineWidth = 5; ctx.strokeStyle = OL; ctx.stroke();
       ctx.restore();
     });
-    spots.forEach((s, p) => { if (s.q >= 2) this.drawChef(p, s.x, s.y, s.sc); });
+    spots.forEach((s, p) => { if (s.y < cy) this.drawChef(p, s.x, s.y, s.sc); });
 
     // disk body
     ctx.save();
@@ -397,7 +463,7 @@ export class Renderer {
       const y = lerp(it.from.y, a.itemY, t) - Math.sin(Math.PI * t) * 140;
       this.drawItem(it, x, y, 0.8);
     }
-    spots.forEach((s, p) => { if (s.q < 2) this.drawChef(p, s.x, s.y, s.sc); });
+    spots.forEach((s, p) => { if (s.y >= cy) this.drawChef(p, s.x, s.y, s.sc); });
   }
 
   drawHub() {
@@ -454,6 +520,15 @@ export class Renderer {
     const bump = 1 + 0.06 * st.pulse;
     // light pulse under stations that need a press
     this.drawSprite('st_' + st.type, a.x, a.bottom, a.sc * bump, 'bottom');
+    // action badge on the front: what this station does, at a glance
+    {
+      const r = 30 * a.sc * bump, bx = a.x, by = a.bottom - (e.kind === 'belt' ? 50 : 46) * a.sc;
+      ctx.beginPath(); ctx.arc(bx, by + 4 * a.sc, r + 5 * a.sc, 0, TAU); ctx.fillStyle = OL; ctx.fill();
+      ctx.beginPath(); ctx.arc(bx, by, r + 2 * a.sc, 0, TAU); ctx.fillStyle = ACTION_COLOR[st.action]; ctx.fill();
+      ctx.lineWidth = 4 * a.sc; ctx.strokeStyle = OL; ctx.stroke();
+      const ic = sprites['ic_' + ACTIONS[st.action].icon];
+      if (ic) ctx.drawImage(ic, bx - r * 0.82, by - r * 0.82, r * 1.64, r * 1.64);
+    }
     const it = st.item;
     // heat glow
     if ((st.action === 'cook' || st.action === 'bake') && it && it.state === 'docked' && st.phase) {
@@ -697,12 +772,9 @@ export class Renderer {
       if (!tg || tg.prio < 1) return;
       const st = tg.station;
       const a = this.stationAnchor(st);
-      const key = st.i;
-      const dup = seen.has(key);
-      seen.add(key);
+      if (seen.has(st.i)) return;
+      seen.add(st.i);
       const col = CHEFS[pl.chef].color;
-      const bob = Math.sin(this.time * 7 + p) * 12;
-      const x = a.x + (dup ? 40 : 0), y = a.itemY - 120 * Math.max(0.8, a.sc) + bob;
       // light pulse
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -715,20 +787,128 @@ export class Renderer {
       ctx.beginPath(); ctx.ellipse(a.x, a.itemY + 10, (60 + 90 * pr) * a.sc, (26 + 40 * pr) * a.sc, 0, 0, TAU);
       ctx.lineWidth = 6; ctx.strokeStyle = '#fff'; ctx.stroke();
       ctx.restore();
-      // arrow
+    });
+  }
+
+  // ---------- action bubbles ----------
+  // A big bubble per waiting station: action icon + Hebrew word + which key/button to press.
+  drawBubbles() {
+    const e = this.e, ctx = this.ctx;
+    if (e.finished) return;
+    this.players.forEach((pl, p) => {
+      this.bubblePop[p] = Math.max(0, (this.bubblePop[p] || 0) - 0.06);
+      const tg = e.targetFor(p);
+      if (!tg || tg.prio < 1) return;
+      const st = tg.station;
+      const a = this.stationAnchor(st);
+      const col = CHEFS[pl.chef].color;
+      const act = ACTIONS[st.action];
+      const hint = this.hintFor(p) || '';
+      // layout (RTL): [icon] [word] [key chip]
+      const maxW = e.kind === 'belt' ? Math.max(200, BELT.S / e.stations.length - 14) : 360;
+      let fs = 50;
       ctx.save();
-      ctx.translate(x, y);
-      const s = 1 + 0.06 * Math.sin(this.time * 14);
-      ctx.scale(s, s);
-      ctx.shadowColor = col; ctx.shadowBlur = 30;
-      ctx.beginPath();
-      ctx.moveTo(-22, -60); ctx.lineTo(22, -60); ctx.lineTo(22, -10); ctx.lineTo(46, -10); ctx.lineTo(0, 40); ctx.lineTo(-46, -10); ctx.lineTo(-22, -10); ctx.closePath();
-      ctx.fillStyle = col; ctx.fill();
+      ctx.direction = 'rtl';
+      const measure = () => {
+        ctx.font = `900 ${fs}px Rubik, sans-serif`;
+        const ww = ctx.measureText(act.word).width;
+        ctx.font = `800 ${Math.round(fs * 0.56)}px Rubik, sans-serif`;
+        const cw = hint ? ctx.measureText(hint).width + fs * 0.7 : 0;
+        return { ww, cw, w: 20 + fs * 1.6 + 14 + ww + (hint ? 16 + cw : 0) + 22 };
+      };
+      let m = measure();
+      while (m.w > maxW && fs > 28) { fs -= 2; m = measure(); }
+      const h = fs * 2.05;
+      let cx, cy, tail;
+      if (e.kind === 'belt') {
+        cx = a.x; cy = BELT.top + 150;
+        tail = { x: a.x, y: a.bottom - 8 };
+      } else {
+        const sp = this.chefSpot(p);
+        const side = sp.x < CAROUSEL.cx ? -1 : 1;
+        cx = sp.x + side * (120 * sp.sc + m.w / 2);
+        cy = sp.y - 210 * sp.sc;
+        tail = { x: sp.x + side * 60 * sp.sc, y: sp.y - 170 * sp.sc };
+      }
+      cx = Math.max(m.w / 2 + 12, Math.min(WORLD_W - m.w / 2 - 12, cx));
+      cy = Math.max(250, cy);
+      const bob = Math.sin(this.time * 6 + p) * 5;
+      const pop = 1 + 0.12 * Math.sin(Math.PI * (this.bubblePop[p] || 0)) + 0.03 * Math.sin(this.time * 9);
+      ctx.translate(cx, cy + bob);
+      ctx.scale(pop, pop);
+      const x0 = -m.w / 2, y0 = -h / 2;
+      // tail toward the station / chef
+      const tx = (tail.x - cx) / pop, ty = (tail.y - cy - bob) / pop;
+      const bw = Math.min(34, m.w / 6);
+      const tailPath = () => { ctx.beginPath(); ctx.moveTo(-bw, ty > 0 ? h / 2 - 6 : -h / 2 + 6); ctx.lineTo(tx, ty); ctx.lineTo(bw, ty > 0 ? h / 2 - 6 : -h / 2 + 6); ctx.closePath(); };
+      ctx.lineJoin = 'round';
+      tailPath(); ctx.lineWidth = 14; ctx.strokeStyle = OL; ctx.stroke();
+      tailPath(); ctx.fillStyle = col; ctx.fill();
+      // body
+      roundRect(ctx, x0, y0 + 8, m.w, h, h / 2); ctx.fillStyle = OL; ctx.fill();
+      ctx.shadowColor = col; ctx.shadowBlur = 26;
+      roundRect(ctx, x0, y0, m.w, h, h / 2); ctx.fillStyle = '#fffaf2'; ctx.fill();
       ctx.shadowBlur = 0;
-      ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.strokeStyle = OL; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-10, -50); ctx.lineTo(-10, -16); ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineCap = 'round'; ctx.stroke();
+      ctx.lineWidth = 7; ctx.strokeStyle = col; ctx.stroke();
+      roundRect(ctx, x0 - 3.5, y0 - 3.5, m.w + 7, h + 7, h / 2 + 3.5); ctx.lineWidth = 4; ctx.strokeStyle = OL; ctx.stroke();
+      // icon disk (right side, RTL start)
+      const ir = fs * 0.8, ix = m.w / 2 - 20 - ir;
+      ctx.beginPath(); ctx.arc(ix, 0, ir, 0, TAU); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = OL; ctx.stroke();
+      const ic = sprites['ic_' + act.icon];
+      if (ic) ctx.drawImage(ic, ix - ir * 0.8, -ir * 0.8, ir * 1.6, ir * 1.6);
+      // word
+      ctx.fillStyle = OL; ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+      ctx.font = `900 ${fs}px Rubik, sans-serif`;
+      const wx = ix - ir - 14;
+      ctx.fillText(act.word, wx, fs * 0.05);
+      // key chip
+      if (hint) {
+        const cxr = wx - m.ww - 16, cw = m.cw, chh = fs * 0.9;
+        roundRect(ctx, cxr - cw, -chh / 2 + 4, cw, chh, 14); ctx.fillStyle = OL; ctx.fill();
+        roundRect(ctx, cxr - cw, -chh / 2, cw, chh, 14); ctx.fillStyle = '#f3ead9'; ctx.fill();
+        ctx.lineWidth = 3.5; ctx.strokeStyle = OL; ctx.stroke();
+        ctx.fillStyle = OL; ctx.textAlign = 'center';
+        ctx.font = `800 ${Math.round(fs * 0.56)}px Rubik, sans-serif`;
+        ctx.fillText(hint, cxr - cw / 2, 1);
+      }
       ctx.restore();
     });
+  }
+
+  // ---------- station names (first seconds of a level, and on hover) ----------
+  hoverStation() {
+    const m = this.mouse, e = this.e;
+    if (!m || !e) return -1;
+    for (const st of e.stations) {
+      const a = this.stationAnchor(st);
+      if (Math.abs(m.x - a.x) < 120 * a.sc && m.y > a.top && m.y < a.bottom + 10) return st.i;
+    }
+    return -1;
+  }
+
+  drawLabels() {
+    const e = this.e, ctx = this.ctx;
+    const intro = this.levelT < 6 ? clamp01((6 - this.levelT) / 0.6) : 0;
+    for (const st of e.stations) {
+      const al = st.i === this.hover ? 1 : intro;
+      if (al <= 0) continue;
+      const a = this.stationAnchor(st);
+      const name = STATION_NAMES[st.type];
+      const fs = Math.round(30 * Math.max(0.8, a.sc));
+      ctx.save();
+      ctx.globalAlpha = al;
+      ctx.font = `800 ${fs}px Rubik, sans-serif`;
+      ctx.direction = 'rtl';
+      const w = ctx.measureText(name).width + fs * 1.1, h = fs * 1.5;
+      const y = a.bottom + (e.kind === 'belt' ? 4 : 2);
+      roundRect(ctx, a.x - w / 2, y + 4, w, h, h / 2); ctx.fillStyle = OL; ctx.fill();
+      roundRect(ctx, a.x - w / 2, y, w, h, h / 2); ctx.fillStyle = ACTION_COLOR[st.action]; ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = OL; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 6; ctx.strokeStyle = OL; ctx.strokeText(name, a.x, y + h / 2 + 1);
+      ctx.fillText(name, a.x, y + h / 2 + 1);
+      ctx.restore();
+    }
   }
 
   // ---------- particles ----------

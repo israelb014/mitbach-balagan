@@ -15,7 +15,10 @@
     "sim": "node scripts/sim.mjs",
     "electron": "electron .",
     "dist:linux": "electron-builder --linux AppImage --publish never",
-    "dist:win": "electron-builder --win nsis --publish never"
+    "dist:win": "electron-builder --win nsis --publish never",
+    "test": "node scripts/test-engine.mjs && node scripts/sim.mjs",
+    "test:e2e": "node scripts/e2e.mjs",
+    "monkey": "node scripts/monkey.mjs"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.2",
@@ -30,6 +33,7 @@
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "peerjs": "^1.5.5",
+    "playwright": "^1.63.0",
     "qrcode": "^1.5.4",
     "vite": "^8.4.1",
     "vite-plugin-pwa": "^2.0.0"

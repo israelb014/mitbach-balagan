@@ -9,6 +9,11 @@ export const ACTIONS = {
   wash: { word: 'לשטוף', icon: 'sponge' },
 };
 
+// Short Hebrew names, shown on the stations the first time they appear and on hover.
+export const STATION_NAMES = {
+  board: 'קרש חיתוך', stove: 'כיריים', assembly: 'הרכבה', oven: 'תנור', window: 'הגשה', sink: 'כיור', pantry: 'מזווה',
+};
+
 export const STATION_TYPES = {
   board: { action: 'cut' },
   stove: { action: 'cook' },

@@ -258,3 +258,55 @@ svg.chef .arm-up-1 { animation: armUp1 .5s ease-in-out infinite alternate; }
 .toggle.on i { right: 78px; }
 .set-note { font-size: 26px !important; opacity: .75; margin-top: 18px !important; }
 .version { font-size: 22px; opacity: .55; font-weight: 700; direction: ltr; }
+
+/* ------------------------------------------------ ON-SCREEN ACTION BUTTON (host plays without a phone) */
+.act-btn {
+  --chef: #e8483b;
+  position: absolute; left: 34px; bottom: 34px; width: 236px; height: 236px; border-radius: 50%;
+  border: 8px solid var(--ol); background: radial-gradient(circle at 50% 32%, color-mix(in srgb, var(--chef) 70%, #fff) 0%, var(--chef) 62%);
+  box-shadow: 0 14px 0 var(--ol), 0 0 0 0 color-mix(in srgb, var(--chef) 60%, transparent);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  color: #fff; font: inherit; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent; transition: transform .08s, box-shadow .08s, filter .2s; z-index: 4;
+}
+.act-btn:not(.active) { filter: saturate(.55) brightness(.97); }
+.act-btn.active { animation: abGlow 1.1s ease-in-out infinite; }
+.act-btn.down { transform: translateY(12px) scale(.96); box-shadow: 0 2px 0 var(--ol); }
+.act-btn.hit .ab-icon { animation: abHit .28s cubic-bezier(.3,1.8,.5,1); }
+.act-btn .ab-icon { width: 112px; height: 112px; margin-top: -6px; }
+.act-btn .ab-icon svg { width: 100%; height: 100%; }
+.act-btn .ab-word { font-size: 40px; font-weight: 900; line-height: 1; -webkit-text-stroke: 9px var(--ol); paint-order: stroke fill; margin-top: -4px; }
+.act-btn .ab-key { position: absolute; bottom: -30px; left: 50%; transform: translateX(-50%); background: #fffaf2; color: var(--ol); border: 5px solid var(--ol); border-radius: 14px; padding: 2px 16px; font-size: 26px; font-weight: 800; box-shadow: 0 5px 0 var(--ol); white-space: nowrap; }
+.act-btn .ab-key:empty { display: none; }
+.act-btn.pulse::after { content: ''; position: absolute; inset: -26px; border-radius: 50%; border: 10px solid #fff; animation: abPulse 1s ease-out infinite; pointer-events: none; }
+@keyframes abGlow { 50% { box-shadow: 0 14px 0 var(--ol), 0 0 0 22px color-mix(in srgb, var(--chef) 0%, transparent); } 0% { box-shadow: 0 14px 0 var(--ol), 0 0 0 0 color-mix(in srgb, var(--chef) 55%, transparent); } }
+@keyframes abHit { 0% { transform: scale(.7) rotate(-14deg); } 100% { transform: none; } }
+@keyframes abPulse { from { transform: scale(.85); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+
+/* ------------------------------------------------ LEVEL 1 TUTORIAL */
+.tut {
+  position: absolute; left: 566px; top: 722px; transform: translateX(-50%); width: 470px; min-height: 170px;
+  background: #fffaf2; border: 7px solid var(--ol); border-radius: 34px; box-shadow: 0 10px 0 var(--ol);
+  display: flex; align-items: center; gap: 18px; padding: 14px 26px 14px 22px; pointer-events: none;
+  animation: tutIn .45s cubic-bezier(.3,1.7,.5,1);
+}
+.tut-dots { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; }
+.tut-dots i { width: 26px; height: 26px; border-radius: 50%; background: #e6dccb; border: 5px solid var(--ol); }
+.tut-dots i.on { background: var(--mint); }
+.tut-pics { display: flex; align-items: center; gap: 8px; flex: none; }
+.tut-pics img { width: 92px; height: 92px; object-fit: contain; }
+.tut-arrow { width: 62px; height: 38px; animation: tutNudge .9s ease-in-out infinite; }
+.tut-word { font-size: 58px; font-weight: 900; color: var(--ol); white-space: nowrap; flex: 1; text-align: center; }
+.tut-press { position: relative; width: 130px; height: 130px; }
+.tut-btn { position: absolute; inset: 8px; border-radius: 50%; background: var(--chef); border: 6px solid var(--ol); box-shadow: 0 8px 0 var(--ol); display: grid; place-items: center; animation: tutBtn 1s ease-in-out infinite; }
+.tut-btn svg { width: 66%; height: 66%; }
+.tut-hand { position: absolute; width: 74px; height: 74px; left: 60px; top: 62px; animation: tutHand 1s ease-in-out infinite; }
+.tut kbd { font: inherit; font-size: 30px; font-weight: 800; background: #f3ead9; border: 5px solid var(--ol); border-radius: 14px; padding: 4px 16px; box-shadow: 0 5px 0 var(--ol); color: var(--ol); }
+.tut-star svg { width: 120px; height: 120px; animation: tutStar .6s cubic-bezier(.3,1.8,.5,1); }
+.tut.step1 { border-color: var(--ol); background: #fff6c9; }
+.tut.step2 { background: #dff7ea; }
+@keyframes tutIn { from { transform: translateX(-50%) translateY(60px) scale(.6); opacity: 0; } }
+@keyframes tutNudge { 50% { transform: translateX(-10px); } }
+@keyframes tutBtn { 0%, 100% { transform: none; box-shadow: 0 8px 0 var(--ol); } 45% { transform: translateY(7px); box-shadow: 0 1px 0 var(--ol); } }
+@keyframes tutHand { 0%, 100% { transform: translate(8px, 8px); } 45% { transform: translate(-6px, -6px); } }
+@keyframes tutStar { from { transform: scale(.2) rotate(-40deg); } }

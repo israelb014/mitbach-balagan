@@ -1,5 +1,5 @@
 // Rasterises the SVG art into canvases once, for fast 60fps drawing.
-import { FOOD, STATIONS, svgURL } from '../common/art.js';
+import { FOOD, STATIONS, ICONS, svgURL } from '../common/art.js';
 import { chefPartSVG } from '../common/chefs.js';
 
 export const sprites = {};
@@ -28,6 +28,7 @@ export async function loadSprites() {
   const jobs = [];
   for (const k in FOOD) jobs.push(loadSVG(withSize(FOOD[k], 200, 200), 200, 200).then((c) => (sprites[k] = c)));
   for (const k in STATIONS) jobs.push(loadSVG(withSize(STATIONS[k], 480, 460), 480, 460).then((c) => (sprites['st_' + k] = c)));
+  for (const k in ICONS) jobs.push(loadSVG(withSize(ICONS[k], 128, 128), 128, 128).then((c) => (sprites['ic_' + k] = c)));
   for (let i = 0; i < 4; i++) {
     jobs.push(loadSVG(chefPartSVG(i, 'body'), 440, 524).then((c) => (sprites['body' + i] = c)));
     jobs.push(loadSVG(chefPartSVG(i, 'head'), 440, 524).then((c) => (sprites['head' + i] = c)));

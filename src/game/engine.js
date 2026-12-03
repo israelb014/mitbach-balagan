@@ -93,6 +93,7 @@ export class Engine {
     this.rotA = 0;
     this.rotateEvery = (this.level.rotateEvery || 6) * (easy ? 1.5 : 1);
     this.lastTick = -1;
+    this.queuedPress = new Set();
     this.buildStations();
   }
 
@@ -223,6 +224,11 @@ export class Engine {
 
   press(p) {
     if (this.finished) return false;
+    // the carousel is mid-turn: remember the press and do it the moment it stops
+    if (this.kind === 'carousel' && this.rotating) {
+      this.queuedPress.add(p);
+      return true;
+    }
     const tg = this.targetFor(p);
     if (!tg || tg.prio < 0) {
       this.emit('miss', { player: p });
@@ -497,6 +503,9 @@ export class Engine {
         this.rotIndex = (this.rotIndex + 1) % this.stations.length;
         this.rotT = 0;
         this.emit('rotateEnd');
+        const q = [...this.queuedPress];
+        this.queuedPress.clear();
+        for (const p of q) this.press(p);
       }
     } else {
       this.rotT += dt;

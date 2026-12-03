@@ -5,7 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import { Engine, starsFor } from '../game/engine.js';
 import { LEVELS, CHEFS, ACTIONS, RECIPES } from '../game/data.js';
 import { chefSVG, chefFaceSVG } from '../common/chefs.js';
-import { FOOD, UI, ICONS, ORDER_SPRITE, PART_SPRITE, mapBG, MAP_POINTS, svgURL } from '../common/art.js';
+import { FOOD, UI, ICONS, STATIONS, ORDER_SPRITE, PART_SPRITE, mapBG, MAP_POINTS, svgURL } from '../common/art.js';
 import { initAudio, sfx, setSound, setMusic, startMusic, setMusicMode } from '../common/audio.js';
 import { controllerURL, isNativeShell } from '../common/net.js';
 import { initUpdater, APP_VERSION } from '../common/updater.js';
@@ -18,9 +18,11 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 // ------------------------------------------------------------ save data
 const SAVE_KEY = 'mb-save-v1';
-const save = Object.assign({ stars: [0, 0, 0, 0, 0, 0, 0, 0], easy: true, sound: true, music: true, level: 0 }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'));
+const save = Object.assign({ stars: [0, 0, 0, 0, 0, 0, 0, 0], easy: true, sound: true, music: true, level: 0, tut: false }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'));
 const persist = () => localStorage.setItem(SAVE_KEY, JSON.stringify(save));
 const unlocked = (i) => i === 0 || save.stars[i - 1] > 0;
+const URLP = new URLSearchParams(location.search);
+const COARSE = matchMedia('(pointer: coarse)').matches;
 
 // ------------------------------------------------------------ stage scaling
 const stage = $('#stage');
@@ -211,7 +213,8 @@ function inputDown(src) {
     }
     return;
   }
-  if (p.down) return;
+  // in a level every press counts, even if a key-up got lost (tab switch, focus change...)
+  if (p.down && screen !== 'game') return;
   p.down = true;
   p.holdStart = performance.now();
   p.holdFired = false;
@@ -220,7 +223,11 @@ function inputDown(src) {
       if (paused) { setPaused(false); return; }
       if (engine && countdown <= 0) {
         const gi = gamePlayers.indexOf(p);
-        if (gi >= 0) engine.press(gi);
+        if (gi >= 0) {
+          const ok = engine.press(gi);
+          if (tut) tutPress(ok);
+          pressFx(p);
+        }
       }
       break;
     case 'lobby': waveSlot(p); sfx.wave(); break;
@@ -284,7 +291,23 @@ addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyF' && !e.repeat) toggleFullscreen();
 });
-addEventListener('keyup', (e) => { const src = KEYS[e.code]; if (src) inputUp(src); });
+addEventListener('keyup', (e) => {
+  const src = KEYS[e.code];
+  if (!src || (e.target && e.target.tagName === 'INPUT')) return;
+  e.preventDefault(); // a focused button must never be "clicked" by the space bar
+  inputUp(src);
+});
+// keys released while the window had no focus never send keyup: forget them
+function releaseAll() {
+  for (const p of players) if (p.down && !p.src.startsWith('phone:')) { p.down = false; p.holdFired = true; }
+}
+addEventListener('blur', releaseAll);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    releaseAll();
+    if (screen === 'game' && engine && !engine.finished && countdown <= 0) setPaused(true);
+  }
+});
 
 // gamepads (PS5 DualSense / Xbox / generic, standard mapping)
 const padState = {};
@@ -312,7 +335,131 @@ document.addEventListener('click', (e) => {
   initAudio();
   const b = e.target.closest('[data-act]');
   if (b) { sfx.click(); act(b.dataset.act, b); }
+  // never leave focus on a button: Space/Enter belong to the players
+  const f = document.activeElement;
+  if (f && f !== document.body && f.tagName !== 'INPUT' && f.blur) f.blur();
 });
+
+// the host screen is always playable without a phone: on-screen button + click/tap on the kitchen
+function hostPlayer() {
+  return gamePlayers.find((p) => p.src === 'key0') || gamePlayers[0] || null;
+}
+function hostDown() {
+  if (screen !== 'game') return;
+  const p = hostPlayer();
+  if (p) inputDown(p.src);
+}
+function hostUp() {
+  const p = hostPlayer();
+  if (p) inputUp(p.src);
+}
+const actBtn = $('#act-btn');
+actBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); e.stopPropagation();
+  try { actBtn.setPointerCapture(e.pointerId); } catch {}
+  actBtn.classList.add('down');
+  hostDown();
+});
+const actBtnUp = (e) => { actBtn.classList.remove('down'); if (e) e.stopPropagation(); hostUp(); };
+actBtn.addEventListener('pointerup', actBtnUp);
+actBtn.addEventListener('pointercancel', actBtnUp);
+actBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+const canvasEl = $('#game');
+canvasEl.addEventListener('pointerdown', (e) => {
+  if (screen !== 'game' || e.button > 0) return;
+  e.preventDefault();
+  initAudio();
+  hostDown();
+});
+canvasEl.addEventListener('pointerup', () => { if (screen === 'game') hostUp(); });
+canvasEl.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const r = stage.getBoundingClientRect();
+  renderer.mouse = { x: ((e.clientX - r.left) / r.width) * 1920, y: ((e.clientY - r.top) / r.height) * 1080 };
+});
+canvasEl.addEventListener('pointerleave', () => (renderer.mouse = null));
+canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// which key / button each player presses (shown in the action bubbles)
+function hintFor(p) {
+  if (!p) return '';
+  if (p.src === 'key0') return COARSE ? 'נגיעה' : 'רווח';
+  if (p.src === 'key1') return 'Enter';
+  if (p.src === 'key2') return 'A';
+  if (p.src === 'key3') return 'L';
+  return 'כפתור';
+}
+renderer.hintFor = (gi) => hintFor(gamePlayers[gi]);
+
+function pressFx(p) {
+  if (p === hostPlayer()) { actBtn.classList.remove('hit'); void actBtn.offsetWidth; actBtn.classList.add('hit'); }
+}
+
+let lastBtnKey = '';
+function updateActBtn() {
+  const p = hostPlayer();
+  if (screen !== 'game' || !p) return;
+  const u = uiFor(p);
+  const key = [u.icon, u.label, u.active, p.chef, paused].join('|');
+  if (key === lastBtnKey) return;
+  lastBtnKey = key;
+  actBtn.style.setProperty('--chef', CHEFS[p.chef].color);
+  actBtn.classList.toggle('active', !!u.active);
+  actBtn.querySelector('.ab-icon').innerHTML = ICONS[u.icon] || ICONS.wave;
+  actBtn.querySelector('.ab-word').textContent = u.label;
+  actBtn.querySelector('.ab-key').textContent = p.src === 'key0' && !COARSE ? 'רווח' : '';
+}
+
+// ------------------------------------------------------------ level 1 tutorial (3 steps, waits for the first real press)
+let tut = null;
+function tutStart() {
+  tut = save.tut || URLP.has('notut') ? null : { step: 0, t: 0 };
+}
+function tutShow(step) {
+  tut.step = step; tut.t = 0;
+  const el = $('#tut');
+  const tomato = `<img alt="" src="${svgURL(FOOD.tomato)}">`;
+  const arrow = `<svg class="tut-arrow" viewBox="0 0 100 60"><path d="M92,30 H22 M40,10 L18,30 L40,50" fill="none" stroke="#3b2416" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const board = `<img alt="" src="${svgURL(STATIONS.board)}">`;
+  const p = hostPlayer();
+  const col = p ? CHEFS[p.chef].color : '#e8483b';
+  const btn = `<div class="tut-btn" style="--chef:${col}">${ICONS.knife}</div>`;
+  const hand = `<svg class="tut-hand" viewBox="0 0 100 100"><path d="M40,92 L40,40 Q40,30 48,30 Q56,30 56,40 L56,58 L72,60 Q84,62 82,74 L78,92 Z" fill="#ffd9b0" stroke="#3b2416" stroke-width="6" stroke-linejoin="round"/><path d="M48,8 V20 M28,16 L34,26 M68,16 L62,26" stroke="#3b2416" stroke-width="6" stroke-linecap="round"/></svg>`;
+  const star = UI.star('#ffd23f');
+  const keyHint = p && p.src === 'key0' && !COARSE ? `<kbd>רווח</kbd>` : '';
+  const steps = [
+    { pics: `${tomato}${arrow}${board}`, word: 'מחכים...' },
+    { pics: `<div class="tut-press">${btn}${hand}</div>${keyHint}`, word: 'לוחצים!' },
+    { pics: `<div class="tut-star">${star}</div>`, word: 'מעולה!' },
+  ];
+  const sdef = steps[step];
+  el.innerHTML = `<div class="tut-dots">${[0, 1, 2].map((k) => `<i class="${k <= step ? 'on' : ''}"></i>`).join('')}</div><div class="tut-pics">${sdef.pics}</div><div class="tut-word">${sdef.word}</div>`;
+  el.className = 'tut step' + step;
+  el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  actBtn.classList.toggle('pulse', step === 1);
+}
+function tutUpdate(dt) {
+  if (!tut || screen !== 'game' || countdown > 0) return;
+  tut.t += dt;
+  const gi = gamePlayers.indexOf(hostPlayer());
+  if (tut.step === 0 && !$('#tut').classList.contains('step0')) tutShow(0);
+  if (tut.step === 0) {
+    const tg = engine.targetFor(Math.max(0, gi));
+    if (tg && tg.prio >= 1) tutShow(1);
+  } else if (tut.step === 2 && tut.t > 1.8) {
+    tutEnd(true);
+  }
+}
+function tutPress(ok) {
+  if (tut && tut.step === 1 && ok) { tutShow(2); sfx.ready2(); }
+}
+function tutEnd(done) {
+  if (done) { save.tut = true; persist(); }
+  tut = null;
+  $('#tut').className = 'tut hidden';
+  actBtn.classList.remove('pulse');
+}
+const tutFrozen = () => !!(tut && tut.step === 1);
 
 function act(a, el) {
   switch (a) {
@@ -357,7 +504,7 @@ function go(s) {
   $$('.screen').forEach((n) => n.classList.add('hidden'));
   $('#hud').classList.add('hidden');
   $('#countdown').classList.add('hidden');
-  if (s !== 'game') { engine = null; setMusicMode('menu'); }
+  if (s !== 'game') { engine = null; setMusicMode('menu'); if (tut) tutEnd(false); }
   if (s === 'select') players.forEach((p) => (p.ready = false));
   const el = $('#scr-' + s);
   if (el) { el.classList.remove('hidden'); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
@@ -497,6 +644,7 @@ $('#tg-music').addEventListener('click', () => { save.music = !save.music; setMu
 function setPaused(v) {
   if (screen !== 'game') return;
   paused = v;
+  lastBtnKey = '';
   $('#ovl-pause').classList.toggle('hidden', !v);
 }
 $('#btn-pause').addEventListener('click', () => setPaused(true));
@@ -505,8 +653,13 @@ $('#btn-pause').addEventListener('click', () => setPaused(true));
 function startLevel(i) {
   selLevel = i;
   save.level = i; persist();
-  gamePlayers = players.length ? [...players] : [addPlayer('key0')];
-  engine = new Engine({ levelIndex: i, players: gamePlayers.length, easy: save.easy, seed: (Math.random() * 1e9) | 0 });
+  if (!players.length) addPlayer('key0');
+  gamePlayers = [...players];
+  lastSeed = URLP.has('seed') ? Number(URLP.get('seed')) >>> 0 : (Math.random() * 1e9) >>> 0;
+  engine = new Engine({ levelIndex: i, players: gamePlayers.length, easy: save.easy, seed: lastSeed });
+  lastBtnKey = '';
+  if (tut) tutEnd(false);
+  if (i === 0) tutStart();
   renderer.setGame(engine, gamePlayers);
   paused = false;
   screen = 'game';
@@ -542,6 +695,7 @@ function startCountdown() {
   step();
 }
 
+let lastSeed = 0;
 const orderEls = new Map();
 function renderOrders() {
   const wrap = $('#orders');
@@ -688,7 +842,9 @@ function loop(now) {
   updateHolds();
   if (screen === 'game' && engine) {
     if (countdown > 0) countdown -= dt;
-    else if (!paused) engine.update(dt);
+    else if (!paused && !tutFrozen()) engine.update(dt);
+    tutUpdate(paused ? 0 : dt);
+    updateActBtn();
     handleEvents();
     renderer.draw(paused ? 0 : dt);
     updateTimer();
@@ -721,6 +877,10 @@ async function boot() {
   }
   initUpdater();
   // expose for automated tests
-  window.__mb = { get engine() { return engine; }, get players() { return players; }, get screen() { return screen; }, inputDown, inputUp, act, startLevel };
+  window.__mb = {
+    get engine() { return engine; }, get players() { return players; }, get gamePlayers() { return gamePlayers; }, get screen() { return screen; },
+    get paused() { return paused; }, get countdown() { return countdown; }, get seed() { return lastSeed; }, get tut() { return tut; },
+    renderer, inputDown, inputUp, act, startLevel, setPaused, go,
+  };
 }
 boot();
