@@ -56,7 +56,7 @@ export class Renderer {
     this.chefGoal = players.map(() => null);
     this.chefHop = players.map(() => null);
     this.chefCur = players.map((_, p) => this.homeSpot(p));
-    this.levelT = 0;
+    this.levelT = -3.2; // the countdown runs first
     this.bubblePop = players.map(() => 0);
   }
 
@@ -888,7 +888,7 @@ export class Renderer {
 
   drawLabels() {
     const e = this.e, ctx = this.ctx;
-    const intro = this.levelT < 6 ? clamp01((6 - this.levelT) / 0.6) : 0;
+    const intro = this.levelT < 7 ? clamp01((7 - this.levelT) / 0.6) : 0;
     for (const st of e.stations) {
       const al = st.i === this.hover ? 1 : intro;
       if (al <= 0) continue;
