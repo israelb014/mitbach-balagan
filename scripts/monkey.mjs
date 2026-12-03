@@ -255,6 +255,7 @@ async function randomScenario(r) {
     while (Date.now() - start < dur && timeLeft() > 0) {
       const a = r();
       const vw = host.page.viewportSize();
+      try {
       const x = Math.floor(r() * vw.width), y = Math.floor(r() * vw.height);
       if (a < 0.28) await host.page.mouse.click(x, y);
       else if (a < 0.36 && viewport.width < 900) await host.page.touchscreen.tap(x, y);
@@ -281,9 +282,13 @@ async function randomScenario(r) {
         const idx = Math.floor(r() * 2);
         await host.page.evaluate((idx) => { if (!window.__pads[idx]) window.__pads[idx] = { index: idx, id: 'Monkey pad', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; const b = window.__pads[idx].buttons; const k = [0, 1, 2, 3, 9, 14, 15][Math.floor(Math.random() * 7)]; b[k].pressed = !b[k].pressed; }, idx);
       } else await sleep(200 + r() * 600);
-      if (Date.now() >= nextWd) { nextWd += 1000; await wd(); }
+      } catch (err) {
+        // leaving the page (download link, back button) is allowed: we come back below
+        if (!/context was destroyed|navigation|Target closed|detached/i.test(String(err.message))) throw err;
+      }
+      if (Date.now() >= nextWd) { nextWd += 1000; await wd().catch(() => {}); }
       // the page itself must stay alive
-      if (!(await host.page.evaluate(() => !!window.__mb).catch(() => false))) {
+      if (!(await host.page.evaluate(() => !!window.__mb && location.pathname.indexOf('download') < 0).catch(() => false))) {
         await host.page.goto(srv.url + `?seed=${seed}`).catch(() => {});
         await host.page.waitForFunction(() => window.__mb && window.__mb.screen, null, { timeout: 20000 }).catch(async () => { await fail('page-dead', 'host page did not come back after navigation', host, scen); });
       }
