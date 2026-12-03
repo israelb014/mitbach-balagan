@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  pages: write
 
 env:
   # Patch version auto-increments on every run (1.0.<run number>)
@@ -45,6 +46,19 @@ jobs:
           publish_branch: gh-pages
           force_orphan: true
           commit_message: "Deploy v${{ env.VERSION }}"
+      - name: Make sure GitHub Pages serves the gh-pages branch
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" >/dev/null 2>&1; then
+            echo "Pages already enabled"
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/pages" -f build_type=legacy -f "source[branch]=gh-pages" -f "source[path]=/" \
+              || gh api -X POST "repos/$GITHUB_REPOSITORY/pages" --input - <<< '{"source":{"branch":"gh-pages","path":"/"}}'
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/pages/builds" -X POST || true
 
   android:
     name: Android APK
