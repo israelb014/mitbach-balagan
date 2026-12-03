@@ -7,7 +7,7 @@ import { LEVELS, CHEFS, ACTIONS, RECIPES } from '../game/data.js';
 import { chefSVG, chefFaceSVG } from '../common/chefs.js';
 import { FOOD, UI, ICONS, ORDER_SPRITE, PART_SPRITE, mapBG, MAP_POINTS, svgURL } from '../common/art.js';
 import { initAudio, sfx, setSound, setMusic, startMusic, setMusicMode } from '../common/audio.js';
-import { controllerURL } from '../common/net.js';
+import { controllerURL, isNativeShell } from '../common/net.js';
 import { initUpdater, APP_VERSION } from '../common/updater.js';
 import { Renderer } from './render.js';
 import { loadSprites } from './sprites.js';
@@ -38,6 +38,8 @@ $$('[data-act="settings"]').forEach((b) => (b.innerHTML = b.classList.contains('
 $$('.icon-btn[data-act="back"]').forEach((b) => (b.innerHTML = UI.home));
 $$('[data-act="fullscreen"]').forEach((b) => (b.innerHTML = `<svg viewBox="0 0 100 100"><path d="M16,38 V16 H38 M62,16 H84 V38 M84,62 V84 H62 M38,84 H16 V62" fill="none" stroke="#3b2416" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>`));
 $('#btn-pause').innerHTML = UI.menu;
+$('.ic-dl').innerHTML = UI.download;
+if (isNativeShell()) $('#dl-link').remove(); // the installed apps update themselves
 $$('[data-act="closeSettings"]').forEach((b) => (b.innerHTML = UI.close));
 $$('.ic-home').forEach((n) => (n.innerHTML = UI.home));
 $$('.ic-play').forEach((n) => (n.innerHTML = UI.play));

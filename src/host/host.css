@@ -25,10 +25,12 @@ body.host { background: radial-gradient(circle at 50% 50%, #fbe9cc, #e9c48f); }
 
 /* ------------------------------------------------ LOBBY */
 #scr-lobby { background: rgba(251,233,204,.55); }
-.lobby-top { position: absolute; top: 34px; left: 40px; display: flex; gap: 20px; }
+.lobby-top { position: absolute; z-index: 5; top: 34px; left: 40px; display: flex; gap: 20px; align-items: center; }
+.dl-link { font-size: 34px; text-decoration: none; padding: 8px 28px 12px; }
+.dl-link .ic-dl svg { width: 1em; height: 1em; }
 .logo {
   position: absolute; top: 34px; left: 0; right: 0; margin: 0; text-align: center;
-  font-size: 170px; font-weight: 900; line-height: 1; display: flex; justify-content: center; gap: 40px;
+  font-size: 170px; font-weight: 900; line-height: 1; display: flex; justify-content: center; gap: 40px; pointer-events: none;
 }
 .logo span {
   display: inline-block; color: var(--tomato);
