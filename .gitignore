@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-electron
+release
+*.log
+.DS_Store
+android/app/build
+android/build
+android/.gradle
+android/app/src/main/assets/public
+android/capacitor-cordova-android-plugins
+android/local.properties

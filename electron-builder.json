@@ -1,0 +1,11 @@
+{
+  "appId": "io.github.israelb014.mitbachbalagan",
+  "productName": "Mitbach Balagan",
+  "directories": { "output": "release", "buildResources": "build" },
+  "files": ["dist/**/*", "electron/**/*", "build/icon.png", "package.json"],
+  "asar": true,
+  "publish": [{ "provider": "github", "owner": "israelb014", "repo": "mitbach-balagan", "releaseType": "release" }],
+  "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png", "artifactName": "mitbach-balagan-setup.${ext}" },
+  "nsis": { "oneClick": true, "perMachine": false, "allowElevation": true, "createDesktopShortcut": true, "shortcutName": "מטבח בלגן", "runAfterFinish": true, "deleteAppDataOnUninstall": false },
+  "linux": { "target": [{ "target": "AppImage", "arch": ["x64"] }], "icon": "build/icon.png", "category": "Game", "artifactName": "mitbach-balagan.${ext}" }
+}

@@ -1,0 +1,37 @@
+{
+  "name": "mitbach-balagan",
+  "productName": "Mitbach Balagan",
+  "version": "1.0.0",
+  "description": "מטבח בלגן - משחק בישול שיתופי למשפחה",
+  "author": "Mitbach Balagan",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "sim": "node scripts/sim.mjs",
+    "electron": "electron .",
+    "dist:linux": "electron-builder --linux AppImage --publish never",
+    "dist:win": "electron-builder --win nsis --publish never"
+  },
+  "dependencies": {
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/screen-orientation": "^8.0.2",
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/cli": "^8.6.3",
+    "@fontsource/rubik": "^5.3.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "peerjs": "^1.5.5",
+    "qrcode": "^1.5.4",
+    "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}

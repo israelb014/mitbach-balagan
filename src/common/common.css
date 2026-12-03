@@ -1,0 +1,93 @@
+@import '@fontsource/rubik/latin-500.css';
+@import '@fontsource/rubik/latin-700.css';
+@import '@fontsource/rubik/latin-800.css';
+@import '@fontsource/rubik/latin-900.css';
+@import '@fontsource/rubik/hebrew-500.css';
+@import '@fontsource/rubik/hebrew-700.css';
+@import '@fontsource/rubik/hebrew-800.css';
+@import '@fontsource/rubik/hebrew-900.css';
+
+:root {
+  --ol: #3b2416;
+  --cream: #fdf3e1;
+  --tomato: #e8483b;
+  --mustard: #f2b318;
+  --mint: #3dbb7b;
+  --sky: #3c94dd;
+  --r: 28px;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: 'Rubik', system-ui, sans-serif;
+  color: var(--ol);
+  background: var(--cream);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+button { font-family: inherit; cursor: pointer; }
+svg { display: block; }
+
+/* chunky cartoon button */
+.btn {
+  --c: var(--mustard);
+  position: relative;
+  border: 6px solid var(--ol);
+  background: var(--c);
+  color: var(--ol);
+  font-weight: 900;
+  border-radius: 999px;
+  padding: .35em 1.3em .45em;
+  box-shadow: 0 8px 0 var(--ol), inset 0 -8px 0 rgba(0,0,0,.14), inset 0 6px 0 rgba(255,255,255,.35);
+  transition: transform .12s cubic-bezier(.3,1.6,.5,1), box-shadow .12s;
+  display: inline-flex; align-items: center; gap: .45em; justify-content: center;
+}
+.btn:hover { transform: translateY(-3px) scale(1.03); }
+.btn:active, .btn.pressed { transform: translateY(6px) scale(.97); box-shadow: 0 2px 0 var(--ol), inset 0 -4px 0 rgba(0,0,0,.14); }
+.btn.red { --c: var(--tomato); color: #fff; }
+.btn.green { --c: var(--mint); color: #fff; }
+.btn.blue { --c: var(--sky); color: #fff; }
+.btn.white { --c: #fffaf2; }
+.btn svg { width: 1.1em; height: 1.1em; }
+.btn[disabled] { filter: grayscale(.7); opacity: .6; pointer-events: none; }
+
+.icon-btn {
+  width: 92px; height: 92px; border-radius: 50%;
+  border: 6px solid var(--ol); background: #fffaf2;
+  box-shadow: 0 7px 0 var(--ol);
+  display: grid; place-items: center; padding: 14px;
+  transition: transform .12s cubic-bezier(.3,1.6,.5,1);
+  color: var(--mustard);
+}
+.icon-btn:hover { transform: scale(1.06) rotate(-4deg); }
+.icon-btn:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--ol); }
+.icon-btn svg { width: 100%; height: 100%; }
+
+/* ------------------------------------------------ update UI */
+.upd-toast {
+  position: fixed; z-index: 1000; left: 50%; bottom: 28px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 14px; direction: rtl;
+  background: #fffaf2; border: 5px solid var(--ol); border-radius: 999px;
+  padding: 10px 12px 10px 22px; font-weight: 800; font-size: 22px;
+  box-shadow: 0 7px 0 var(--ol); animation: toastIn .5s cubic-bezier(.3,1.6,.5,1);
+}
+.upd-ic { width: 40px; height: 40px; background: var(--mustard); border-radius: 50%; border: 4px solid var(--ol); padding: 5px; }
+.upd-ic.big { width: 96px; height: 96px; padding: 14px; margin: 0 auto 8px; border-width: 6px; animation: bob 1.4s ease-in-out infinite; }
+.upd-btn { border: 4px solid var(--ol); background: var(--mint); color: #fff; font-weight: 900; font-size: 20px; border-radius: 999px; padding: 8px 20px; box-shadow: 0 5px 0 var(--ol); }
+.upd-btn.no { background: #fffaf2; color: var(--ol); }
+.upd-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ol); }
+.upd-modal { position: fixed; inset: 0; z-index: 1001; background: rgba(59,36,22,.55); display: grid; place-items: center; direction: rtl; animation: fadeIn .3s; }
+.upd-card { background: #fffaf2; border: 6px solid var(--ol); border-radius: 36px; padding: 30px 40px; text-align: center; max-width: 520px; width: 90vw; box-shadow: 0 12px 0 var(--ol); animation: pop .45s cubic-bezier(.3,1.6,.5,1); }
+.upd-card h2 { margin: 6px 0; font-size: 40px; font-weight: 900; }
+.upd-card p { margin: 6px 0 18px; font-size: 22px; font-weight: 700; }
+.upd-actions { display: flex; gap: 14px; justify-content: center; }
+.upd-bar { height: 22px; border: 4px solid var(--ol); border-radius: 999px; overflow: hidden; background: #efe4d2; display: none; margin-bottom: 8px; }
+.upd-modal.loading .upd-bar { display: block; }
+.upd-bar i { display: block; height: 100%; width: 0; background: var(--mint); transition: width .3s; }
+
+@keyframes toastIn { from { transform: translate(-50%, 140%); } }
+@keyframes fadeIn { from { opacity: 0; } }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } }
+@keyframes bob { 50% { transform: translateY(-8px); } }

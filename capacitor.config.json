@@ -1,0 +1,7 @@
+{
+  "appId": "io.github.israelb014.mitbachbalagan",
+  "appName": "מטבח בלגן",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}

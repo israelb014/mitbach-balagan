@@ -1,0 +1,144 @@
+// Original chef characters, drawn as SVG in a 220x260 frame (feet at y≈252).
+import { CHEFS } from '../game/data.js';
+
+export const OL = '#3b2416';
+const COAT = '#fffaf2';
+
+export const FUR = {
+  bear: { fur: '#b8542c', dark: '#7d3418', paw: '#b8542c', feet: '#6e2c12', inner: '#f2b38f' },
+  chick: { fur: '#ffd23f', dark: '#d9a400', paw: '#ffd23f', feet: '#f39a1e', inner: '#fff1a8' },
+  frog: { fur: '#6cc76b', dark: '#3f9443', paw: '#6cc76b', feet: '#3f9443', inner: '#d8f5c4' },
+  cat: { fur: '#6bb3ea', dark: '#3f7fb5', paw: '#6bb3ea', feet: '#3f7fb5', inner: '#ffc2d1' },
+};
+
+// eye centres per kind (for blinking in canvas)
+export const EYES = {
+  bear: [[88, 98], [132, 98]],
+  chick: [[90, 100], [130, 100]],
+  frog: [[72, 64], [148, 64]],
+  cat: [[90, 102], [130, 102]],
+};
+
+export const SHOULDERS = [[74, 168], [146, 168]];
+
+export function chefBody(chefId) {
+  const c = CHEFS[chefId];
+  const f = FUR[c.kind];
+  return `
+  <ellipse cx="86" cy="244" rx="20" ry="11" fill="${f.feet}" stroke="${OL}" stroke-width="5"/>
+  <ellipse cx="134" cy="244" rx="20" ry="11" fill="${f.feet}" stroke="${OL}" stroke-width="5"/>
+  <path d="M64,178 C64,154 82,146 110,146 C138,146 156,154 156,178 L162,228 C163,239 156,245 146,245 L74,245 C64,245 57,239 58,228 Z" fill="${COAT}" stroke="${OL}" stroke-width="5"/>
+  <path d="M142,152 C152,158 155,168 155,180 L160,230 C160,238 155,243 148,243 L138,243 Z" fill="#000" opacity=".07"/>
+  <path d="M93,148 L84,172 M127,148 L136,172" stroke="${OL}" stroke-width="10" stroke-linecap="round"/>
+  <path d="M93,148 L84,172 M127,148 L136,172" stroke="${c.color}" stroke-width="5" stroke-linecap="round"/>
+  <path d="M82,178 Q82,170 90,170 L130,170 Q138,170 138,178 L145,234 Q146,241 139,241 L81,241 Q74,241 75,234 Z" fill="${c.color}" stroke="${OL}" stroke-width="4.5"/>
+  <path d="M86,182 L82,230" stroke="#fff" stroke-opacity=".35" stroke-width="5" stroke-linecap="round"/>
+  <rect x="96" y="204" width="28" height="19" rx="6" fill="#fff" fill-opacity=".25" stroke="${OL}" stroke-width="3.5"/>
+  <circle cx="110" cy="186" r="5" fill="#fff" fill-opacity=".55"/>`;
+}
+
+function hat(chefId, kind) {
+  const c = CHEFS[chefId];
+  const tr = kind === 'frog' ? 'transform="translate(110 54) scale(.74) translate(-110 -58)"' : '';
+  return `<g ${tr}>
+  <path d="M80,60 C64,58 60,38 75,31 C72,13 95,5 106,16 C112,3 133,5 137,18 C151,11 166,26 157,40 C168,48 160,63 143,60 Z" fill="#fff" stroke="${OL}" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M90,40 Q94,28 104,26 M124,30 Q132,30 136,38" stroke="#e6dccb" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <rect x="78" y="50" width="64" height="19" rx="6" fill="${COAT}" stroke="${OL}" stroke-width="5"/>
+  <rect x="81" y="58" width="58" height="5" rx="2" fill="${c.color}"/>
+  </g>`;
+}
+
+export function chefHead(chefId) {
+  const c = CHEFS[chefId];
+  const k = c.kind;
+  const f = FUR[k];
+  const eye = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="7" ry="9" fill="${OL}"/><circle cx="${x + 2.5}" cy="${y - 3}" r="2.6" fill="#fff"/>`;
+  const cheeks = (y = 122) => `<ellipse cx="76" cy="${y}" rx="10" ry="6" fill="#ff6f6f" opacity=".45"/><ellipse cx="144" cy="${y}" rx="10" ry="6" fill="#ff6f6f" opacity=".45"/>`;
+  if (k === 'bear') {
+    return `
+    <circle cx="66" cy="62" r="20" fill="${f.fur}" stroke="${OL}" stroke-width="5"/><circle cx="66" cy="62" r="10" fill="${f.inner}"/>
+    <circle cx="154" cy="62" r="20" fill="${f.fur}" stroke="${OL}" stroke-width="5"/><circle cx="154" cy="62" r="10" fill="${f.inner}"/>
+    <circle cx="110" cy="106" r="56" fill="${f.fur}" stroke="${OL}" stroke-width="5"/>
+    <path d="M150,72 C170,98 164,140 128,158 C150,140 158,108 150,72 Z" fill="#000" opacity=".1"/>
+    <ellipse cx="110" cy="128" rx="30" ry="22" fill="#f6dcc0" stroke="${OL}" stroke-width="4"/>
+    <ellipse cx="110" cy="117" rx="11" ry="8" fill="${OL}"/><ellipse cx="107" cy="114" rx="3.5" ry="2" fill="#fff" opacity=".7"/>
+    <path d="M110,124 L110,131 M99,131 Q104.5,139 110,131 Q115.5,139 121,131" stroke="${OL}" stroke-width="4" fill="none" stroke-linecap="round"/>
+    ${eye(88, 98)}${eye(132, 98)}${cheeks(124)}
+    ${hat(chefId, k)}`;
+  }
+  if (k === 'chick') {
+    return `
+    <path d="M58,92 C44,84 46,70 58,74 C50,62 64,58 70,70" fill="${f.fur}" stroke="${OL}" stroke-width="4.5" stroke-linejoin="round"/>
+    <circle cx="110" cy="106" r="56" fill="${f.fur}" stroke="${OL}" stroke-width="5"/>
+    <path d="M150,72 C170,98 164,140 128,158 C150,140 158,108 150,72 Z" fill="#c98a00" opacity=".18"/>
+    <path d="M94,118 Q110,104 126,118 L110,124 Z" fill="#ff9f1c" stroke="${OL}" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M96,119 L124,119 Q112,138 110,138 Q108,138 96,119 Z" fill="#f07d0a" stroke="${OL}" stroke-width="4" stroke-linejoin="round"/>
+    ${eye(90, 100)}${eye(130, 100)}${cheeks(124)}
+    ${hat(chefId, k)}`;
+  }
+  if (k === 'frog') {
+    const bump = (x) => `<circle cx="${x}" cy="66" r="23" fill="${f.fur}" stroke="${OL}" stroke-width="5"/><circle cx="${x}" cy="64" r="14" fill="#fff" stroke="${OL}" stroke-width="3"/><circle cx="${x + 1}" cy="65" r="7.5" fill="${OL}"/><circle cx="${x + 3.5}" cy="62" r="2.5" fill="#fff"/>`;
+    return `
+    <ellipse cx="110" cy="114" rx="64" ry="50" fill="${f.fur}" stroke="${OL}" stroke-width="5"/>
+    <path d="M156,86 C178,108 170,146 130,160 C156,142 164,114 156,86 Z" fill="#000" opacity=".1"/>
+    ${hat(chefId, k)}
+    ${bump(72)}${bump(148)}
+    <path d="M78,122 Q110,152 142,122 Q110,136 78,122 Z" fill="#d6455a" stroke="${OL}" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M100,138 Q110,132 120,138 Q110,145 100,138 Z" fill="#ff8fa3"/>
+    <circle cx="102" cy="108" r="2.5" fill="${OL}"/><circle cx="118" cy="108" r="2.5" fill="${OL}"/>
+    ${cheeks(126)}`;
+  }
+  // cat
+  return `
+    <path d="M50,92 L50,22 L100,58 Z" fill="${f.fur}" stroke="${OL}" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M60,76 L59,40 L86,58 Z" fill="${f.inner}"/>
+    <path d="M170,92 L170,22 L120,58 Z" fill="${f.fur}" stroke="${OL}" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M160,76 L161,40 L134,58 Z" fill="${f.inner}"/>
+    <circle cx="110" cy="108" r="55" fill="${f.fur}" stroke="${OL}" stroke-width="5"/>
+    <path d="M150,74 C170,100 164,142 128,160 C150,142 158,110 150,74 Z" fill="#000" opacity=".1"/>
+    <path d="M100,62 L102,78 M110,60 L110,78 M120,62 L118,78" stroke="${f.dark}" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="110" cy="132" rx="24" ry="16" fill="#eaf5fd"/>
+    <path d="M103,119 L117,119 L110,127 Z" fill="#ff8fab" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M110,127 L110,132 M100,133 Q105,140 110,132 Q115,140 120,133" stroke="${OL}" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <path d="M86,126 L58,120 M86,132 L58,134 M134,126 L162,120 M134,132 L162,134" stroke="${OL}" stroke-width="3" stroke-linecap="round"/>
+    ${eye(90, 102)}${eye(130, 102)}${cheeks(124)}
+    ${hat(chefId, k)}`;
+}
+
+function armSVG(chefId, side, pose) {
+  const f = FUR[CHEFS[chefId].kind];
+  const [sx, sy] = SHOULDERS[side];
+  const dir = side === 0 ? -1 : 1;
+  let hx, hy;
+  if (pose === 'up') { hx = sx + dir * 50; hy = sy - 50; }
+  else if (pose === 'wave' && side === 1) { hx = sx + 34; hy = sy - 50; }
+  else { hx = sx + dir * 16; hy = sy + 40; }
+  const cls = pose === 'wave' && side === 1 ? 'arm-wave' : pose === 'up' ? `arm-up arm-up-${side}` : 'arm-idle';
+  return `<g class="${cls}" style="transform-origin:${sx}px ${sy}px">
+    <path d="M${sx},${sy} L${hx},${hy}" stroke="${OL}" stroke-width="25" stroke-linecap="round"/>
+    <path d="M${sx},${sy} L${hx},${hy}" stroke="${COAT}" stroke-width="15" stroke-linecap="round"/>
+    <circle cx="${hx}" cy="${hy}" r="12" fill="${f.paw}" stroke="${OL}" stroke-width="4.5"/></g>`;
+}
+
+// Full chef for HTML screens. pose: 'idle' | 'wave' | 'up'
+export function chefSVG(chefId, { pose = 'idle', cls = '', shadow = true } = {}) {
+  return `<svg class="chef ${cls}" viewBox="0 0 220 262" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  ${shadow ? '<ellipse cx="110" cy="252" rx="66" ry="10" fill="#000" opacity=".16"/>' : ''}
+  <g class="chef-body">${chefBody(chefId)}</g>
+  <g class="chef-head" style="transform-origin:110px 150px">${chefHead(chefId)}</g>
+  ${armSVG(chefId, 0, pose)}${armSVG(chefId, 1, pose)}
+  </svg>`;
+}
+
+// Round portrait (head only) for slots and controller.
+export function chefFaceSVG(chefId, { bg = true } = {}) {
+  const c = CHEFS[chefId];
+  return `<svg class="chef-face" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  ${bg ? `<circle cx="110" cy="110" r="104" fill="${c.color}" stroke="${OL}" stroke-width="7"/><circle cx="110" cy="110" r="92" fill="#fff" fill-opacity=".18"/>` : ''}
+  <g transform="translate(-16.5 12) scale(1.15)">${chefHead(chefId)}</g></svg>`;
+}
+
+export function chefPartSVG(chefId, part) {
+  const inner = part === 'body' ? chefBody(chefId) : chefHead(chefId);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 262" width="440" height="524">${inner}</svg>`;
+}

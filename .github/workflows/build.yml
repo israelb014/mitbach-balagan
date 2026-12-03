@@ -1,0 +1,151 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # Patch version auto-increments on every run (1.0.<run number>)
+  VERSION: 1.0.${{ github.run_number }}
+  # Hobby project: the release keystore is committed (android/app/release.keystore)
+  KEYSTORE_PASSWORD: mitbach-balagan-2026
+  KEY_PASSWORD: mitbach-balagan-2026
+  KEY_ALIAS: mitbach
+
+jobs:
+  web:
+    name: Web (GitHub Pages)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+      - name: Playtest all 8 levels with bots (1-4 players)
+        run: npm run sim
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: dist
+      - name: Deploy to gh-pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages
+          force_orphan: true
+          commit_message: "Deploy v${{ env.VERSION }}"
+
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Build signed release APK
+        working-directory: android
+        env:
+          VERSION_NAME: ${{ env.VERSION }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release.apk mitbach-balagan.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: mitbach-balagan.apk
+
+  linux:
+    name: Linux AppImage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+      - run: npm run build
+      - run: npx electron-builder --linux AppImage --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            release/mitbach-balagan.AppImage
+            release/latest-linux.yml
+
+  windows:
+    name: Windows EXE
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm version "${{ env.VERSION }}" --no-git-tag-version --allow-same-version
+      - run: npm run build
+      - run: npx electron-builder --win nsis --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            release/mitbach-balagan-setup.exe
+            release/mitbach-balagan-setup.exe.blockmap
+            release/latest.yml
+
+  release:
+    name: GitHub Release
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [web, android, linux, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: '{android,linux,windows}'
+      - run: ls -R artifacts
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: מטבח בלגן v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          body: |
+            ## מטבח בלגן – גרסה ${{ env.VERSION }}
+            - משחק בדפדפן: https://israelb014.github.io/mitbach-balagan/
+            - אנדרואיד: `mitbach-balagan.apk`
+            - ווינדוס: `mitbach-balagan-setup.exe`
+            - לינוקס: `mitbach-balagan.AppImage`
+          files: |
+            artifacts/android/mitbach-balagan.apk
+            artifacts/linux/mitbach-balagan.AppImage
+            artifacts/linux/latest-linux.yml
+            artifacts/windows/mitbach-balagan-setup.exe
+            artifacts/windows/mitbach-balagan-setup.exe.blockmap
+            artifacts/windows/latest.yml
