@@ -421,12 +421,14 @@ function tutShow(step) {
   const tomato = `<img alt="" src="${svgURL(FOOD.tomato)}">`;
   const arrow = `<svg class="tut-arrow" viewBox="0 0 100 60"><path d="M92,30 H22 M40,10 L18,30 L40,50" fill="none" stroke="#3b2416" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const board = `<img alt="" src="${svgURL(STATIONS.board)}">`;
-  const p = hostPlayer();
+  // the player the tutorial talks to: whoever has something waiting (any player, not only the host)
+  const p = (tut.who != null && gamePlayers[tut.who]) || hostPlayer();
   const col = p ? CHEFS[p.chef].color : '#e8483b';
   const btn = `<div class="tut-btn" style="--chef:${col}">${ICONS.knife}</div>`;
   const hand = `<svg class="tut-hand" viewBox="0 0 100 100"><path d="M40,92 L40,40 Q40,30 48,30 Q56,30 56,40 L56,58 L72,60 Q84,62 82,74 L78,92 Z" fill="#ffd9b0" stroke="#3b2416" stroke-width="6" stroke-linejoin="round"/><path d="M48,8 V20 M28,16 L34,26 M68,16 L62,26" stroke="#3b2416" stroke-width="6" stroke-linecap="round"/></svg>`;
   const star = UI.star('#ffd23f');
-  const keyHint = p && p.src === 'key0' && !COARSE ? `<kbd>רווח</kbd>` : '';
+  const hint = hintFor(p);
+  const keyHint = hint && !(p.src === 'key0' && COARSE) ? `<kbd>${esc(hint)}</kbd>` : '';
   const steps = [
     { pics: `${tomato}${arrow}${board}`, word: 'מחכים...' },
     { pics: `<div class="tut-press">${btn}${hand}</div>${keyHint}`, word: 'לוחצים!' },
@@ -441,11 +443,12 @@ function tutShow(step) {
 function tutUpdate(dt) {
   if (!tut || screen !== 'game' || countdown > 0) return;
   tut.t += dt;
-  const gi = gamePlayers.indexOf(hostPlayer());
   if (tut.step === 0 && !$('#tut').classList.contains('step0')) tutShow(0);
   if (tut.step === 0) {
-    const tg = engine.targetFor(Math.max(0, gi));
-    if (tg && tg.prio >= 1) tutShow(1);
+    const host = gamePlayers.indexOf(hostPlayer());
+    const order = [host, ...gamePlayers.map((_, i) => i).filter((i) => i !== host)];
+    const who = order.find((gi) => { const tg = gi >= 0 && engine.targetFor(gi); return tg && tg.prio >= 1; });
+    if (who != null) { tut.who = who; tutShow(1); }
   } else if (tut.step === 2 && tut.t > 1.8) {
     tutEnd(true);
   }

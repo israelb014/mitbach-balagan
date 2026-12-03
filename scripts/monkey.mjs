@@ -297,10 +297,21 @@ async function randomScenario(r) {
     // after the storm the game must still be playable: go to level 1 and press
     await host.page.setViewportSize(DESKTOP);
     await host.page.evaluate(() => { document.querySelectorAll('.overlay').forEach((o) => o.classList.add('hidden')); window.__mb.setPaused(false); window.__mb.startLevel(0); });
-    await host.page.waitForFunction(() => { const m = window.__mb, e = m.engine; return m.countdown <= 0 && e && ((m.tut && m.tut.step === 1) || (e.targetFor(0) && e.targetFor(0).prio >= 1)); }, null, { timeout: 30000 });
+    await host.page.waitForFunction(() => { const m = window.__mb, e = m.engine; return m.countdown <= 0 && e && ((m.tut && m.tut.step === 1) || m.gamePlayers.some((_, gi) => { const t = e.targetFor(gi); return t && t.prio >= 1; })); }, null, { timeout: 30000 });
+    // press as the player who owns what is waiting: the host button if that is the host's chef
+    const owner = await host.page.evaluate(() => {
+      const m = window.__mb, e = m.engine;
+      if (m.tut && m.tut.step === 1) return m.tut.who;
+      return m.gamePlayers.findIndex((_, gi) => { const t = e.targetFor(gi); return t && t.prio >= 1; });
+    });
     const before = await host.page.evaluate(() => window.__mb.engine.events.length + window.__mb.engine.stations.reduce((a, s) => a + s.lastAct, 0));
-    const b = await host.page.locator('#act-btn').boundingBox();
-    await host.page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    const isHost = await host.page.evaluate((gi) => { const m = window.__mb; const hp = m.gamePlayers.find((p) => p.src === 'key0') || m.gamePlayers[0]; return m.gamePlayers[gi] === hp; }, owner);
+    if (isHost) {
+      const b = await host.page.locator('#act-btn').boundingBox();
+      await host.page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    } else {
+      await host.page.evaluate((gi) => { const src = window.__mb.gamePlayers[gi].src; window.__mb.inputDown(src); window.__mb.inputUp(src); }, owner);
+    }
     await sleep(150);
     const after = await host.page.evaluate(() => window.__mb.engine.events.length + window.__mb.engine.stations.reduce((a, s) => a + s.lastAct, 0));
     if (after === before) await fail('unplayable-after-monkey', 'on-screen button press did nothing after random input', host, scen);

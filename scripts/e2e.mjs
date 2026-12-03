@@ -71,6 +71,22 @@ await test('level 1 single player is playable with the on-screen button only (no
   await ctx.close();
 });
 
+await test('tutorial follows whichever player gets the first item (regression: stuck on step 1 with several players)', async () => {
+  const { ctx, page, realErrors } = await open({ width: 1920, height: 1080 }, {}, '?seed=8');
+  // Enter joins first, so the cutting board (first item) belongs to that player, not to the host's key0
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  await waitFor(page, () => window.__mb.players.length === 2);
+  await page.evaluate(() => window.__mb.startLevel(0));
+  await waitFor(page, () => window.__mb.tut && window.__mb.tut.step === 1);
+  assert(await page.evaluate(() => window.__mb.tut.who === 0), 'tutorial is not talking to the player with the waiting item');
+  assert((await page.textContent('#tut')).includes('Enter'), 'tutorial does not show that player\'s key');
+  await page.keyboard.press('Enter');
+  await waitFor(page, () => window.__mb.tut && window.__mb.tut.step === 2, null, 3000);
+  assert(!realErrors().length, realErrors().join(' | '));
+  await ctx.close();
+});
+
 await test('space with a focused menu button presses for the player and does not pause', async () => {
   const { ctx, page } = await open({ width: 1920, height: 1080 }, {}, '?seed=2&notut');
   await page.evaluate(() => window.__mb.startLevel(0));
