@@ -627,7 +627,12 @@ function go(s) {
   if (el) { el.classList.remove('hidden'); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
   if (s === 'lobby') renderSlots();
   if (s === 'select') { pedKey = ''; renderPedestals(); }
-  if (s === 'map') renderMap();
+  if (s === 'map') {
+    // land on the newest open level (the first unlocked one without stars), so a new level is never one press away
+    const fresh = LEVELS.findIndex((_, i) => unlocked(i) && !(save.stars[i] > 0));
+    if (fresh >= 0) selLevel = fresh;
+    renderMap();
+  }
   players.forEach((p) => { p.down = false; p.holdK = 0; });
   lastBtnKey = '';
   updateActBtn();
@@ -936,6 +941,8 @@ function showComplete() {
   });
   $('#celebrate').innerHTML = (gamePlayers.length ? gamePlayers : players).map((p) => chefSVG(p.chef, { pose: 'up' })).join('');
   $('#served-line').innerHTML = `<div>הגשתם ${r.served} מנות</div>`;
+  // keyboard / gamepad / phone players choose with short + long presses: say so (touch just taps the buttons)
+  $('#complete-hint').classList.toggle('hidden', !gamePlayers.some((p) => p.src !== 'touch'));
   renderCompleteChoice();
   setTimeout(() => sfx.fanfare(), 300);
   burstConfetti();

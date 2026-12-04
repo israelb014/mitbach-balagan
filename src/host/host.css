@@ -235,6 +235,7 @@ svg.chef .arm-up-1 { animation: armUp1 .5s ease-in-out infinite alternate; }
 .served-line > div { font-size: 34px; font-weight: 800; background: rgba(255,250,242,.9); border: 5px solid var(--ol); border-radius: 999px; padding: 4px 26px; display: flex; gap: 6px; align-items: center; }
 .served-line img { width: 50px; height: 50px; }
 .complete-btns { position: absolute; bottom: 36px; left: 0; right: 0; display: flex; justify-content: center; gap: 60px; }
+.complete-hint { position: absolute; right: 50px; bottom: 60px; font-size: 26px; padding: 8px 24px; }
 .complete-btns .btn.sel { outline: 8px solid #fff; outline-offset: 6px; }
 
 /* ------------------------------------------------ OVERLAYS */
@@ -285,7 +286,7 @@ svg.chef .arm-up-1 { animation: armUp1 .5s ease-in-out infinite alternate; }
 
 /* ------------------------------------------------ LEVEL 1 TUTORIAL */
 .tut {
-  position: absolute; left: 566px; top: 722px; transform: translateX(-50%); width: 470px; min-height: 170px;
+  position: absolute; left: 566px; top: 722px; transform: translateX(-50%); width: max-content; min-width: 470px; max-width: 760px; min-height: 170px;
   background: #fffaf2; border: 7px solid var(--ol); border-radius: 34px; box-shadow: 0 10px 0 var(--ol);
   display: flex; align-items: center; gap: 18px; padding: 14px 26px 14px 22px; pointer-events: none;
   animation: tutIn .45s cubic-bezier(.3,1.7,.5,1);
@@ -296,7 +297,7 @@ svg.chef .arm-up-1 { animation: armUp1 .5s ease-in-out infinite alternate; }
 .tut-pics { display: flex; align-items: center; gap: 8px; flex: none; }
 .tut-pics img { width: 92px; height: 92px; object-fit: contain; }
 .tut-arrow { width: 62px; height: 38px; animation: tutNudge .9s ease-in-out infinite; }
-.tut-word { font-size: 58px; font-weight: 900; color: var(--ol); white-space: nowrap; flex: 1; text-align: center; }
+.tut-word { font-size: 58px; font-weight: 900; color: var(--ol); white-space: nowrap; flex: 1 0 auto; text-align: center; }
 .tut-press { position: relative; width: 130px; height: 130px; }
 .tut-btn { position: absolute; inset: 8px; border-radius: 50%; background: var(--chef); border: 6px solid var(--ol); box-shadow: 0 8px 0 var(--ol); display: grid; place-items: center; animation: tutBtn 1s ease-in-out infinite; }
 .tut-btn svg { width: 66%; height: 66%; }
