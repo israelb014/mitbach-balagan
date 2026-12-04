@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      emulator_only:
+        description: 'Only build the APK and run the Android TV emulator test (no release)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -21,6 +26,7 @@ env:
 jobs:
   web:
     name: Web (GitHub Pages)
+    if: ${{ !inputs.emulator_only }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -121,11 +127,10 @@ jobs:
           api-level: 34
           target: android-tv
           arch: x86
-          profile: tv_720p
-          ram-size: 4096M
-          cores: 4
+          profile: tv_1080p
+          ram-size: 3072M
           force-avd-creation: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: bash scripts/tv-emulator.sh mitbach-balagan.apk
       - uses: actions/upload-artifact@v4
@@ -136,6 +141,7 @@ jobs:
 
   linux:
     name: Linux AppImage
+    if: ${{ !inputs.emulator_only }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -156,6 +162,7 @@ jobs:
 
   windows:
     name: Windows EXE
+    if: ${{ !inputs.emulator_only }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -177,7 +184,7 @@ jobs:
 
   release:
     name: GitHub Release
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !inputs.emulator_only
     needs: [web, android, linux, windows]
     runs-on: ubuntu-latest
     steps:
