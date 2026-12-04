@@ -89,6 +89,7 @@ body.host { background: radial-gradient(circle at 50% 50%, #fbe9cc, #e9c48f); }
 .local-hint span { display: inline-flex; align-items: center; gap: 8px; }
 .local-hint svg { width: 40px; height: 40px; color: var(--sky); }
 .local-hint kbd { font-family: inherit; font-weight: 900; background: #fff; border: 3px solid var(--ol); border-radius: 10px; padding: 0 8px; box-shadow: 0 3px 0 var(--ol); direction: ltr; }
+.local-hint .lh-lead { font-weight: 900; }
 
 .hold { overflow: hidden; }
 .hold-ring { position: absolute; inset: 0; border-radius: inherit; background: rgba(255,255,255,.45); transform-origin: right center; transform: scaleX(var(--hold, 0)); pointer-events: none; }

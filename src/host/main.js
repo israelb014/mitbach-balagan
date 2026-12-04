@@ -52,9 +52,11 @@ $('.sp-star').innerHTML = UI.star();
 $('#version').textContent = 'v' + APP_VERSION;
 $('#map-bg').innerHTML = `<img alt="" src="${svgURL(mapBG())}">`;
 $('#local-hint').innerHTML = `
+  <b class="lh-lead">מצטרפים:</b>
   <span>${UI.phone} סורקים עם הטלפון</span>
   <span>${UI.keyboard} <kbd>Space</kbd><kbd>Enter</kbd><kbd>A</kbd><kbd>L</kbd></span>
-  <span>${UI.gamepad} כל כפתור בשלט</span>`;
+  <span>${UI.gamepad} כל כפתור בשלט</span>
+  <span>${UI.hand} נגיעה במסך</span>`;
 
 // ------------------------------------------------------------ players
 // Every player is bound to exactly ONE device for the whole game (p.src):

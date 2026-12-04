@@ -300,6 +300,39 @@ await test('fullscreen button, window resize, phone portrait + landscape keep th
   await ctx.close();
 });
 
+await test('phone controller layout: portrait + landscape keep the button, its label and the arrows on screen without overlaps (regression)', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.goto(srv.url + 'controller.html?room=0000');
+  await page.evaluate(() => {
+    document.querySelectorAll('.view').forEach((v) => v.classList.add('hidden'));
+    document.querySelector('#pad').classList.remove('hidden');
+    document.querySelector('#bb-label').textContent = 'מתחילים';
+    document.querySelector('#pad-hint').textContent = 'לחיצה – מוכן · ארוכה – יציאה';
+    document.querySelector('#who-name').textContent = 'צפרדי';
+    document.querySelector('.pad-wrap').classList.add('arrows');
+    document.querySelectorAll('.cyc').forEach((c) => c.classList.remove('hidden'));
+  });
+  const box = (s) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }, s);
+  const inside = (a, b, pad = 1) => a.l >= b.l - pad && a.t >= b.t - pad && a.r <= b.r + pad && a.b <= b.b + pad;
+  const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+  for (const vp of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 667, height: 375 }]) {
+    await page.setViewportSize(vp);
+    await sleep(200);
+    const scr = { l: 0, t: 0, r: vp.width, b: vp.height };
+    const btn = await box('#big-btn'), lab = await box('#bb-label'), who = await box('.who'), tools = await box('#pad-tools'), hint = await box('#pad-hint');
+    const tag = `${vp.width}x${vp.height}`;
+    assert(inside(btn, scr), `${tag}: big button off screen ${JSON.stringify(btn)}`);
+    assert(inside(lab, btn, 2), `${tag}: label spills out of the button`);
+    for (const [n, b] of [['name', who], ['tools', tools], ['hint', hint]]) {
+      assert(inside(b, scr), `${tag}: ${n} off screen`);
+      assert(!hit(b, btn), `${tag}: ${n} overlaps the button`);
+      for (const c of ['#cyc-l', '#cyc-r']) assert(!hit(b, await box(c)), `${tag}: ${n} overlaps an arrow`);
+    }
+  }
+  await ctx.close();
+});
+
 await browser.close();
 await srv.close();
 console.log(`\n${results.length - failed} passed, ${failed} failed`);
