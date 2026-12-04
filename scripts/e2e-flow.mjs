@@ -286,7 +286,13 @@ await test('end screens + map: hint for key players, map lands on the newest lev
 
 await test('fullscreen button, window resize, phone portrait + landscape keep the game usable', async () => {
   const { ctx, page, realErrors } = await open('?seed=16&notut');
+  // the button really asks for full screen (some browsers grant it, some refuse it in headless mode)
+  await page.evaluate(() => { window.__fsAsked = 0; const orig = Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = function (...a) { window.__fsAsked++; return orig ? orig.apply(this, a) : Promise.resolve(); }; });
   await page.click('#scr-lobby [data-act="fullscreen"]');
+  await sleep(300);
+  assert(await page.evaluate(() => window.__fsAsked === 1), 'the fullscreen button did not request full screen');
+  // leave full screen again before resizing (a full-screen window cannot be resized)
+  await page.evaluate(() => document.fullscreenElement && document.exitFullscreen()).catch(() => {});
   await sleep(300);
   for (const vp of [{ width: 1280, height: 720 }, { width: 844, height: 390 }, { width: 390, height: 844 }, { width: 1920, height: 1080 }]) {
     await page.setViewportSize(vp);
