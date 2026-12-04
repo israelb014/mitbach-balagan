@@ -447,10 +447,11 @@ actBtn.addEventListener('pointermove', (e) => {
   if (!swipe || swipe.done || screen !== 'select') return;
   const r = stage.getBoundingClientRect();
   const dx = ((e.clientX - swipe.x) / r.width) * 1920;
-  if (Math.abs(dx) > 60) {
+  const p = playerBySrc('touch');
+  if (p && Math.abs(dx) > 25) p.holdFired = true; // a drag is never a "ready" press
+  if (Math.abs(dx) > 40) {
     swipe.done = true;
-    const p = playerBySrc('touch');
-    if (p) { p.holdFired = true; cycleChef(p, dx < 0 ? -1 : 1); }
+    if (p) cycleChef(p, dx < 0 ? -1 : 1);
   }
 });
 const actBtnUp = (e) => { actBtn.classList.remove('down'); swipe = null; if (e) e.stopPropagation(); inputUp('touch'); };
