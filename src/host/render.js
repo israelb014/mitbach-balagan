@@ -226,6 +226,8 @@ export class Renderer {
     ctx.setTransform(k, 0, 0, k, sx * k, sy * k);
 
     this.levelT += dt;
+    // what is visible on screen this frame (read by the human-like test bots, never by the game)
+    this.drawn = { bubbles: [] };
     this.updateChefs(dt);
     this.hover = this.hoverStation();
     for (const ca of this.chefAnim) {
@@ -832,6 +834,7 @@ export class Renderer {
       }
       cx = Math.max(m.w / 2 + 12, Math.min(WORLD_W - m.w / 2 - 12, cx));
       cy = Math.max(250, cy);
+      this.drawn.bubbles.push({ color: col, word: act.word, hint, x: Math.round(cx), y: Math.round(cy) });
       const bob = Math.sin(this.time * 6 + p) * 5;
       const pop = 1 + 0.12 * Math.sin(Math.PI * (this.bubblePop[p] || 0)) + 0.03 * Math.sin(this.time * 9);
       ctx.translate(cx, cy + bob);

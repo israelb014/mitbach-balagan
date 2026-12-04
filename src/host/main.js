@@ -683,6 +683,7 @@ function renderPedestals() {
             <button class="arrow r" data-act="chefNext" data-i="${i}" aria-label="שף הבא">${UI.arrowR}</button>
           </div>
           <div class="ready-badge">${ICONS.check.replace('<svg ', '<svg width="54" height="54" ')}מוכן!</div>
+          <div class="ready-ask">מוכן? <span class="ra-key">${devKind(p.src) === 'key' ? `<kbd>${KEY_NAME[p.src]}</kbd>` : devIcon(p.src)}</span></div>
           <div class="cyl"><div class="body"></div><div class="top"></div></div>
           ${devChip(p)}
           <svg class="rm-ring" viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="44"/></svg>
@@ -965,8 +966,9 @@ function drawConfetti(dt) {
 
 // ------------------------------------------------------------ main loop
 let last = performance.now();
+let testHold = false; // automated tests only: freeze the game clock between a tester's steps
 function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = testHold ? 0 : Math.min(0.05, (now - last) / 1000);
   last = now;
   pollPads();
   updateHolds();
@@ -1012,6 +1014,7 @@ async function boot() {
     get engine() { return engine; }, get players() { return players; }, get gamePlayers() { return gamePlayers; }, get screen() { return screen; },
     get paused() { return paused; }, get countdown() { return countdown; }, get seed() { return lastSeed; }, get tut() { return tut; },
     renderer, inputDown, inputUp, act, startLevel, setPaused, go,
+    setHold(v) { testHold = !!v; },
   };
 }
 boot();
