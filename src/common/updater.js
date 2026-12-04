@@ -34,7 +34,7 @@ export function showToast(text, btnText, onClick) {
   return t;
 }
 
-function showModal(version, onYes) {
+export function showModal(version, onYes) {
   const m = el(`<div class="upd-modal"><div class="upd-card">
     <div class="upd-ic big">${DL_ICON}</div>
     <h2>עדכון זמין!</h2>

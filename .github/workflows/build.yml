@@ -82,6 +82,8 @@ jobs:
       - run: npm version "$VERSION" --no-git-tag-version --allow-same-version
       - run: npm run build
       - run: npx cap sync android
+      - name: Android TV banner (320x180, drawn from SVG)
+        run: npm run banner
       - name: Build signed release APK
         working-directory: android
         env:
@@ -91,10 +93,44 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
       - run: cp android/app/build/outputs/apk/release/app-release.apk mitbach-balagan.apk
+      - name: Verify the APK (aapt dump badging) - Android TV launcher + banner, touchscreen not required
+        run: bash scripts/check-apk.sh mitbach-balagan.apk
       - uses: actions/upload-artifact@v4
         with:
           name: android
           path: mitbach-balagan.apk
+
+  tv-emulator:
+    name: Android TV emulator (D-pad test)
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: android
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot an Android TV 14 emulator, install the APK, drive it with the remote's D-pad
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash scripts/tv-emulator.sh mitbach-balagan.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tv-emulator-shots
+          path: tv-shots
 
   linux:
     name: Linux AppImage

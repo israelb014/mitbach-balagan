@@ -12,3 +12,4 @@ android/capacitor-cordova-android-plugins
 android/local.properties
 monkey-out/
 dist-test
+android/app/src/main/res/drawable-xhdpi/banner.png

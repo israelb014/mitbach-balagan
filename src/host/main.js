@@ -1,17 +1,18 @@
 import '../common/common.css';
 import './host.css';
 import QRCode from 'qrcode';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Engine, starsFor } from '../game/engine.js';
 import { LEVELS, CHEFS, ACTIONS, RECIPES } from '../game/data.js';
 import { chefSVG, chefFaceSVG } from '../common/chefs.js';
 import { FOOD, UI, ICONS, STATIONS, ORDER_SPRITE, PART_SPRITE, mapBG, MAP_POINTS, svgURL } from '../common/art.js';
 import { initAudio, sfx, setSound, setMusic, startMusic, setMusicMode } from '../common/audio.js';
 import { controllerURL, isNativeShell } from '../common/net.js';
-import { initUpdater, APP_VERSION } from '../common/updater.js';
+import { initUpdater, APP_VERSION, showModal as showUpdatePrompt } from '../common/updater.js';
 import { Renderer } from './render.js';
 import { loadSprites } from './sprites.js';
 import { HostNet } from './net-host.js';
+import { Focus } from './tvfocus.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -31,6 +32,7 @@ function fit() {
   const s = Math.min(innerWidth / 1920, innerHeight / 1080);
   stage.style.transformOrigin = '50% 50%';
   stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+  document.documentElement.style.setProperty('--ui-scale', s); // keeps the focus ring the same size on any screen
   renderer.resize(innerWidth, innerHeight);
 }
 addEventListener('resize', fit);
@@ -61,7 +63,7 @@ $('#local-hint').innerHTML = `
 // ------------------------------------------------------------ players
 // Every player is bound to exactly ONE device for the whole game (p.src):
 //   key0..key3 = the Space / Enter / A / L keys, pad<i> = gamepad i, touch = the on-screen button
-//   (and mouse / taps on the kitchen), phone:<id> = a phone controller.
+//   (and mouse / taps on the kitchen), phone:<id> = a phone controller, remote = the TV box remote (its OK key).
 // player: { chef, name, src, cid?, ready, connected, down, holdStart, holdFired, holdK, ui, awaySince, benched }
 let players = [];
 let screen = 'lobby';
@@ -79,13 +81,14 @@ const KEY_LR = { key0: ['ArrowLeft', 'ArrowRight'], key1: ['BracketLeft', 'Brack
 const LR_NAME = { key0: ['←', '→'], key1: ['[', ']'], key2: ['Q', 'W'], key3: ['K', ';'] };
 const AWAY_LIMIT = 10000; // a device that is gone this long frees its slot (menus) or its stations (in a level)
 
-function devKind(src) { return src.startsWith('phone') ? 'phone' : src.startsWith('pad') ? 'pad' : src === 'touch' ? 'touch' : 'key'; }
-function devIcon(src) { return { phone: UI.phone, pad: UI.gamepad, touch: UI.hand, key: UI.keyboard }[devKind(src)]; }
+function devKind(src) { return src.startsWith('phone') ? 'phone' : src.startsWith('pad') ? 'pad' : src === 'touch' ? 'touch' : src === 'remote' ? 'remote' : 'key'; }
+function devIcon(src) { return { phone: UI.phone, pad: UI.gamepad, touch: UI.hand, key: UI.keyboard, remote: UI.remote }[devKind(src)]; }
 function devLabel(src) {
   const k = devKind(src);
   if (k === 'key') return KEY_NAME[src];
   if (k === 'pad') return String(Number(src.slice(3)) + 1);
   if (k === 'touch') return COARSE ? 'מגע' : 'עכבר';
+  if (k === 'remote') return 'שלט TV';
   return 'טלפון';
 }
 
@@ -108,6 +111,7 @@ function addPlayer(src, chef, name, cid) {
   const p = { chef: c, name: (name || '').trim().slice(0, 12) || CHEFS[c].name, customName: !!(name && name.trim() && name.trim() !== CHEFS[chef]?.name), src, cid, ready: false, connected: true, down: false, holdStart: 0, holdFired: false, holdK: 0, ui: '', awaySince: 0, benched: false };
   players.push(p);
   sfx.join();
+  tvLog('join ' + src);
   refreshPlayers();
   return p;
 }
@@ -348,8 +352,26 @@ function primaryAction() {
 
 // keyboard
 const KEYS = { Space: 'key0', Enter: 'key1', NumpadEnter: 'key1', KeyA: 'key2', KeyL: 'key3' };
+// keyboard arrows move the menu focus where they have no game meaning (popups, title, level complete)
+function kbdNav(code) {
+  if (topOverlay() || screen === 'complete') return true;
+  if (screen === 'lobby') return code === 'ArrowUp' || code === 'ArrowDown' || !playerBySrc('key0');
+  return false;
+}
 addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return;
+  if (e.code.startsWith('Arrow') && kbdNav(e.code)) {
+    e.preventDefault();
+    if (!e.repeat) { const was = navOn; setNav(true); if (was) focus.move(e.code.slice(5).toLowerCase()); }
+    return;
+  }
+  // once the arrows are in use, Space / Enter press the highlighted button in menus and popups
+  if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') && navOn && (topOverlay() || screen === 'complete' || screen === 'lobby')) {
+    e.preventDefault();
+    if (!e.repeat) activateFocused();
+    return;
+  }
+  if (e.code === 'Escape' && !$('#ovl-exit').classList.contains('hidden')) { act('exitNo'); return; }
   const src = KEYS[e.code];
   if (src) { e.preventDefault(); if (!e.repeat) inputDown(src); return; }
   for (const k in KEY_LR) {
@@ -386,6 +408,168 @@ document.addEventListener('visibilitychange', () => {
     if (screen === 'game' && engine && !engine.finished && countdown <= 0) setPaused(true);
   }
 });
+
+// ------------------------------------------------------------ TV remote + menu focus
+// The Android TV box remote arrives as window "tvremote" events ({ key: up|down|left|right|ok|back, action: down|up })
+// sent by MainActivity, never as keyboard keys, so its OK can never act for the keyboard "Enter" player.
+// In menus the remote moves a focus highlight; in a level its OK is the remote player's one action button.
+let tvMode = URLP.has('tv'); // ?tv = TV mode in a browser (tests); the Android app turns it on when it runs on a TV
+let navOn = false;           // highlight visible (remote / arrows in use); always on in TV mode
+let remoteActing = false;    // the current action came from the remote
+
+const focus = new Focus({
+  layer: topLayer,
+  defaultFor: defaultFocus,
+  onMove(el) {
+    // map: the level under the focus is the selected one; level complete: the focused button is the choice
+    if (screen === 'map' && el.classList.contains('bubble')) { const i = Number(el.dataset.level); if (i !== selLevel) { selLevel = i; sfx.pop(); renderMap(); } }
+    if (screen === 'complete' && (el.dataset.act === 'retry' || el.dataset.act === 'next') && !topOverlay()) { completeChoice = el.dataset.act; renderCompleteChoice(); }
+    tvLog('focus ' + Focus.keyOf(el));
+  },
+});
+
+function topOverlay() {
+  const ex = $('#ovl-exit');
+  if (ex && !ex.classList.contains('hidden')) return ex;
+  const upd = document.querySelector('.upd-modal');
+  if (upd) return upd;
+  for (const id of ['#ovl-settings', '#ovl-pause', '#ovl-phone']) { const o = $(id); if (!o.classList.contains('hidden')) return o; }
+  return null;
+}
+function topLayer() {
+  const o = topOverlay();
+  if (o) return o;
+  if (screen === 'game') return null; // in a level the arrows do nothing
+  return $('#scr-' + screen);
+}
+function defaultFocus(layer) {
+  if (layer.id === 'ovl-exit') return $('#exit-no');
+  if (layer.classList.contains('upd-modal')) return layer.querySelector('.yes');
+  if (layer.id === 'ovl-pause') return layer.querySelector('[data-act="resume"]');
+  if (layer.id === 'ovl-settings') return layer.querySelector('#seg-diff button.on');
+  if (layer.id === 'ovl-phone') return layer.querySelector('[data-act="closePhone"]');
+  if (layer.id === 'scr-lobby') return $('#btn-start');
+  if (layer.id === 'scr-select') return pedFor(playerBySrc('remote')) || $$('#pedestals .ped.empty')[0] || $('#scr-select [data-act="toMap"]');
+  if (layer.id === 'scr-map') return layer.querySelector('.bubble.sel');
+  if (layer.id === 'scr-complete') return $(completeChoice === 'next' ? '#btn-next' : '#btn-retry');
+  return null;
+}
+function pedFor(p) { const i = players.indexOf(p); return i >= 0 ? $$('#pedestals .ped')[i] : null; }
+
+function setNav(v) {
+  navOn = v || tvMode;
+  document.body.classList.toggle('navon', navOn);
+  if (navOn) focus.resolve();
+}
+const TvRemote = registerPlugin('TvRemote');
+// progress lines in TV mode; on Android they go to logcat (tag MitbachTV), read by the Android TV emulator test
+function tvLog(msg) {
+  if (!tvMode) return;
+  console.info('[tv] ' + msg);
+  if (Capacitor.isNativePlatform()) TvRemote.log({ msg }).catch(() => {});
+}
+
+// OK / Enter on the focused element
+function activateFocused() {
+  const el = focus.resolve();
+  if (!el) return;
+  remoteActing = true;
+  try {
+    if (el.dataset.act && el.disabled) { sfx.click(); act(el.dataset.act, el); } // e.g. "מתחילים!" with nobody ready: explains why
+    else el.click();
+  } finally { remoteActing = false; }
+  setTimeout(() => focus.resolve(), 0);
+}
+
+// Back: one screen back; never leaves the app by itself
+function goBack() {
+  const o = topOverlay();
+  if (o) {
+    if (o.id === 'ovl-exit') act('exitNo');
+    else if (o.classList.contains('upd-modal')) { const no = o.querySelector('.no'); if (no) no.click(); }
+    else if (o.id === 'ovl-settings') act('closeSettings');
+    else if (o.id === 'ovl-pause') setPaused(false);
+    else if (o.id === 'ovl-phone') act('closePhone');
+  } else if (screen === 'game') setPaused(true);
+  else if (screen === 'lobby') showExit();
+  else if (screen === 'complete') go('map');
+  else act('back'); // select -> title, map -> character select
+  sfx.click();
+  setTimeout(() => focus.resolve(), 0);
+}
+function showExit() {
+  focus.forget('ovl-exit');
+  $('#ovl-exit').classList.remove('hidden');
+  tvLog('exit-confirm');
+  focus.resolve();
+}
+
+function enterTvMode() {
+  tvMode = true;
+  document.body.classList.add('tv');
+  $('#local-hint').innerHTML = `
+  <b class="lh-lead">מצטרפים:</b>
+  <span>${UI.remote} OK בשלט הטלוויזיה</span>
+  <span>${UI.gamepad} כל כפתור בשלט משחק</span>
+  <span>${UI.phone} סורקים עם הטלפון</span>`;
+  updateActBtn();
+  setNav(true);
+  tvLog('tv mode, screen ' + screen);
+}
+async function exitApp() {
+  if (Capacitor.isNativePlatform()) { try { const { App } = await import('@capacitor/app'); await App.exitApp(); return; } catch {} }
+  if (window.mbNative && window.mbNative.quit) { window.mbNative.quit(); return; }
+  window.close();
+}
+
+function onRemote(e) {
+  const key = e.key, down = e.action !== 'up';
+  if (!tvMode) enterTvMode();
+  setNav(true);
+  initAudio();
+  const remote = playerBySrc('remote');
+  const overlay = topOverlay();
+  // in a level (no popup open) OK is the remote player's action button; arrows do nothing; Back pauses
+  if (screen === 'game' && !overlay) {
+    if (key === 'ok') { if (down) { if (!e.repeat && remote) inputDown('remote'); } else if (remote) inputUp('remote'); }
+    else if (key === 'back' && down && !e.repeat) goBack();
+    return;
+  }
+  // character select: OK on a slot = the remote's own button (join / ready / long press = leave)
+  if (screen === 'select' && !overlay) {
+    const el = focus.resolve();
+    const onPed = el && el.classList.contains('ped');
+    if (key === 'ok') {
+      if (onPed) {
+        if (down) { if (!e.repeat) { inputDown('remote'); setTimeout(() => { const pe = pedFor(playerBySrc('remote')); if (pe) focus.set(pe); }, 0); } }
+        else inputUp('remote');
+        return;
+      }
+      if (down && !e.repeat) activateFocused();
+      return;
+    }
+    if (!down) return;
+    if ((key === 'left' || key === 'right') && onPed && remote && el === pedFor(remote)) {
+      // RTL row of slots: left / right change the remote player's own chef (taken chefs are skipped)
+      cycleChef(remote, key === 'left' ? -1 : 1);
+      setTimeout(() => { const pe = pedFor(remote); if (pe) focus.set(pe); }, 0);
+      return;
+    }
+    if (key === 'down' && onPed) { focus.set($('#scr-select [data-act="toMap"]')); tvLog('focus start'); return; }
+    if (key === 'up' && !onPed) { const pe = pedFor(remote) || defaultFocus($('#scr-select')); if (pe) { focus.set(pe); tvLog('focus slot'); } return; }
+    if (key === 'back') { if (!e.repeat) goBack(); return; }
+    focus.move(key);
+    return;
+  }
+  if (!down) return;
+  if (key === 'back') { if (!e.repeat) goBack(); return; }
+  if (key === 'ok') { if (!e.repeat) activateFocused(); return; }
+  focus.move(key);
+}
+addEventListener('tvremote', onRemote);
+
+// mouse / touch hide the highlight again (keyboard arrows and the remote show it)
+addEventListener('pointerdown', () => { if (navOn && !tvMode) setNav(false); }, true);
 
 // gamepads (PS5 DualSense / Xbox / generic, standard mapping): each pad is its own player
 const padState = {};
@@ -483,6 +667,7 @@ function hintFor(p) {
   if (k === 'key') return KEY_NAME[p.src];
   if (k === 'pad') return 'שלט ' + devLabel(p.src);
   if (k === 'touch') return COARSE ? 'נגיעה' : 'עכבר';
+  if (k === 'remote') return 'OK';
   return 'טלפון';
 }
 renderer.hintFor = (gi) => hintFor(gamePlayers[gi]);
@@ -494,6 +679,7 @@ function pressFx(p) {
 let lastBtnKey = '';
 function updateActBtn() {
   let show = false, u = null, p = null;
+  if (tvMode && !playerBySrc('touch')) { actBtn.classList.add('hidden'); lastBtnKey = ''; return; } // a TV has no touch screen
   if (screen === 'game') {
     p = hostPlayer();
     if (p) { show = true; u = uiFor(p); }
@@ -574,7 +760,7 @@ function act(a, el) {
   switch (a) {
     case 'start':
       // nobody joined yet: whoever clicked / tapped becomes player 1 (the touch player)
-      if (!players.length) addPlayer('touch');
+      if (!players.length && !remoteActing && !tvMode) addPlayer('touch');
       go('select');
       break;
     case 'back':
@@ -596,6 +782,8 @@ function act(a, el) {
     case 'settings': openSettings(); break;
     case 'closeSettings': $('#ovl-settings').classList.add('hidden'); break;
     case 'fullscreen': toggleFullscreen(); break;
+    case 'exitNo': $('#ovl-exit').classList.add('hidden'); break;
+    case 'exitYes': $('#ovl-exit').classList.add('hidden'); exitApp(); break;
     case 'closePhone': $('#ovl-phone').classList.add('hidden'); break;
     case 'kick': {
       const p = players[Number(el.dataset.i)];
@@ -639,6 +827,8 @@ function go(s) {
   lastBtnKey = '';
   updateActBtn();
   broadcastInfo();
+  focus.reset();
+  tvLog('screen ' + s);
 }
 
 function bumpPed(p) {
@@ -681,7 +871,7 @@ function renderPedestals() {
       const p = players[i];
       if (p) {
         const ch = CHEFS[p.chef];
-        h += `<div class="ped joined ${p.ready ? 'ready' : ''} ${p.connected ? '' : 'away'}" style="--c:${ch.color}" data-slot="${i}">
+        h += `<div class="ped joined ${p.ready ? 'ready' : ''} ${p.connected ? '' : 'away'}" style="--c:${ch.color}" data-slot="${i}" data-focus data-fk="ped${i}">
           <div class="tag" style="background:${ch.color}">${esc(p.name)}</div>
           <button class="ped-x" data-act="kick" data-i="${i}" aria-label="הסרה">${UI.close}</button>
           <div class="ped-chef">
@@ -698,7 +888,7 @@ function renderPedestals() {
           ${p.connected ? '' : '<div class="away-tag">מתחבר...</div>'}
         </div>`;
       } else {
-        h += `<div class="ped empty" data-act="joinTouch">
+        h += `<div class="ped empty" data-act="joinTouch" data-focus data-fk="ped${i}">
           <div class="join-plus">+</div>
           <div class="join-txt">לוחצים<br>כדי להצטרף</div>
           <div class="join-devs">${UI.keyboard}${UI.gamepad}${UI.hand}${UI.phone}</div>
@@ -736,7 +926,8 @@ function renderMap() {
   const [cx, cy] = MAP_POINTS[selLevel];
   h += `<div class="map-chef" style="left:${cx}px;top:${cy}px">${chefSVG(lead, { pose: 'wave' })}</div>`;
   wrap.innerHTML = h;
-  $('#map-hint').innerHTML = `לחיצה – לבחור שלב · לחיצה ארוכה – מתחילים`;
+  $('#map-hint').innerHTML = tvMode ? 'חיצים – לבחור שלב · OK – מתחילים' : `לחיצה – לבחור שלב · לחיצה ארוכה – מתחילים`;
+  if (screen === 'map' && (!focus.key || focus.key.startsWith('DIV:'))) focus.set($('#map-bubbles .bubble.sel'));
 }
 
 $('#map-bubbles').addEventListener('click', (e) => {
@@ -761,6 +952,7 @@ function cycleLevel(d) {
 
 // ------------------------------------------------------------ settings & pause
 function openSettings() {
+  focus.forget('ovl-settings');
   $('#ovl-settings').classList.remove('hidden');
   renderSettings();
 }
@@ -779,9 +971,12 @@ $('#tg-music').addEventListener('click', () => { save.music = !save.music; setMu
 
 function setPaused(v) {
   if (screen !== 'game') return;
+  if (v && !paused) focus.forget('ovl-pause');
   paused = v;
   lastBtnKey = '';
   $('#ovl-pause').classList.toggle('hidden', !v);
+  tvLog(v ? 'paused' : 'resumed');
+  focus.resolve();
 }
 $('#btn-pause').addEventListener('click', () => setPaused(true));
 
@@ -811,6 +1006,7 @@ function startLevel(i) {
   setMusicMode('game');
   startCountdown();
   broadcastInfo();
+  tvLog('screen game');
   updateActBtn(); // show the on-screen button right away (not one frame later): a touch player must see it the moment the level opens
 }
 
@@ -950,7 +1146,7 @@ function showComplete() {
   $('#celebrate').innerHTML = (gamePlayers.length ? gamePlayers : players).map((p) => chefSVG(p.chef, { pose: 'up' })).join('');
   $('#served-line').innerHTML = `<div>הגשתם ${r.served} מנות</div>`;
   // keyboard / gamepad / phone players choose with short + long presses: say so (touch just taps the buttons)
-  $('#complete-hint').classList.toggle('hidden', !gamePlayers.some((p) => p.src !== 'touch'));
+  $('#complete-hint').classList.toggle('hidden', !gamePlayers.some((p) => p.src !== 'touch' && p.src !== 'remote')); // the remote uses the highlight + OK
   renderCompleteChoice();
   setTimeout(() => sfx.fanfare(), 300);
   burstConfetti();
@@ -958,6 +1154,7 @@ function showComplete() {
 function renderCompleteChoice() {
   $('#btn-next').classList.toggle('sel', completeChoice === 'next');
   $('#btn-retry').classList.toggle('sel', completeChoice === 'retry');
+  if (screen === 'complete' && !topOverlay()) focus.set($(completeChoice === 'next' ? '#btn-next' : '#btn-retry')); // the highlight is the choice
 }
 function burstConfetti() {
   const cols = ['#e8483b', '#f2b318', '#3dbb7b', '#3c94dd', '#fff'];
@@ -999,6 +1196,7 @@ function loop(now) {
   if (screen === 'complete') drawConfetti(dt);
   updateActBtn();
   syncPhones();
+  if (navOn) focus.resolve();
   requestAnimationFrame(loop);
 }
 
@@ -1014,15 +1212,20 @@ async function boot() {
   net.start();
   requestAnimationFrame(loop);
   // start audio & music on the first interaction
-  const kick = () => { initAudio(); setSound(save.sound); setMusic(save.music); startMusic('menu'); removeEventListener('pointerdown', kick); removeEventListener('keydown', kick); };
+  const kick = () => { initAudio(); setSound(save.sound); setMusic(save.music); startMusic('menu'); removeEventListener('pointerdown', kick); removeEventListener('keydown', kick); removeEventListener('tvremote', kick); };
   addEventListener('pointerdown', kick);
   addEventListener('keydown', kick);
+  addEventListener('tvremote', kick);
   addEventListener('gamepadconnected', kick);
   if (Capacitor.isNativePlatform()) {
     try { const { ScreenOrientation } = await import('@capacitor/screen-orientation'); await ScreenOrientation.lock({ orientation: 'landscape' }); } catch {}
+    // Android TV: the remote drives everything; Back (also the phone's back gesture) never exits by itself
+    try { const r = await TvRemote.getInfo(); if (r && r.tv) tvMode = true; } catch {}
+    try { const { App } = await import('@capacitor/app'); App.addListener('backButton', () => goBack()); } catch {}
   } else if (matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 560) {
     $('#ovl-phone').classList.remove('hidden');
   }
+  if (tvMode) enterTvMode();
   initUpdater();
   // expose for automated tests
   window.__mb = {
@@ -1030,6 +1233,8 @@ async function boot() {
     get paused() { return paused; }, get countdown() { return countdown; }, get seed() { return lastSeed; }, get tut() { return tut; }, get selLevel() { return selLevel; },
     renderer, inputDown, inputUp, act, startLevel, setPaused, go,
     setHold(v) { testHold = !!v; },
+    get tvMode() { return tvMode; }, get navOn() { return navOn; }, get focusKey() { return focus.key; }, get focusEl() { return focus.resolve(); }, goBack,
+    showUpdatePrompt(v) { showUpdatePrompt(v, () => {}); focus.resolve(); },
   };
 }
 boot();

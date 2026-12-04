@@ -32,6 +32,7 @@ const ICON = {
     <circle cx="42" cy="26" r="6" fill="#fff"/><circle cx="58" cy="26" r="6" fill="#fff"/><circle cx="43" cy="27" r="3" fill="${OL}"/><circle cx="57" cy="27" r="3" fill="${OL}"/>
     <path d="M42,36 Q50,30 58,36 Q50,44 42,36 Z" fill="#f2b318" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>
     <ellipse cx="34" cy="92" rx="13" ry="6" fill="#f2b318" stroke="${OL}" stroke-width="4"/><ellipse cx="66" cy="92" rx="13" ry="6" fill="#f2b318" stroke="${OL}" stroke-width="4"/></svg>`,
+  tv: `<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="8" y="16" width="84" height="56" rx="8" fill="#3c94dd" stroke="${OL}" stroke-width="6"/><rect x="17" y="25" width="66" height="38" rx="4" fill="#fff8ec" stroke="${OL}" stroke-width="4"/><path d="M40,36 L62,44 L40,52 Z" fill="#e8483b" stroke="${OL}" stroke-width="4" stroke-linejoin="round"/><path d="M34,86 L66,86 M50,72 L50,86" stroke="${OL}" stroke-width="7" stroke-linecap="round"/></svg>`,
   shield: `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50,8 L84,20 L84,48 C84,70 68,86 50,92 C32,86 16,70 16,48 L16,20 Z" fill="currentColor" stroke="${OL}" stroke-width="7" stroke-linejoin="round"/><path d="M34,50 L46,62 L68,38" fill="none" stroke="${OL}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 };
 

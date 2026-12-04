@@ -1,0 +1,20 @@
+/* /tv/ page: read from the couch – huge type, one huge focused button */
+body.tvp { margin: 0; min-height: 100vh; background: #fdf3e1; color: var(--ol, #3b2416); overflow: hidden; }
+.tvp .bg-glow { position: fixed; inset: 0; background: radial-gradient(60% 55% at 50% 40%, #fff8ea 0%, #fbe8c8 60%, #f5d6a8 100%); z-index: -1; }
+.tv-wrap { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2vh; padding: 3vh 5vw; box-sizing: border-box; text-align: center; }
+.tvp .chefs { display: flex; gap: 2vw; height: 17vh; }
+.tvp .chef-wrap { height: 100%; animation: tvHop 1.6s ease-in-out infinite; animation-delay: var(--d); }
+.tvp .chef-wrap svg { height: 100%; width: auto; }
+@keyframes tvHop { 50% { transform: translateY(-6%); } }
+.tvp .logo { margin: 0; font-size: 11vh; font-weight: 900; line-height: 1; -webkit-text-stroke: 1.4vh #3b2416; paint-order: stroke fill; text-shadow: 0 1.2vh 0 #3b2416; }
+.tvp .logo .w1 { color: #3dbb7b; } .tvp .logo .w2 { color: #e8483b; }
+.tvp .lead { margin: 0 0 2vh; font-size: 5vh; font-weight: 900; }
+.big-dl { display: inline-flex; align-items: center; gap: 2.4vw; font-size: 8vh; font-weight: 900; color: #fff; text-decoration: none;
+  background: #3dbb7b; border: 1vh solid #3b2416; border-radius: 999px; padding: 1.6vh 6vw 2.4vh; box-shadow: 0 1.6vh 0 #3b2416;
+  -webkit-text-stroke: 1vh #3b2416; paint-order: stroke fill; outline: none; transition: transform .2s cubic-bezier(.3,1.6,.5,1); }
+.big-dl .ic { width: 8vh; height: 8vh; background: #fffaf2; border-radius: 50%; border: .6vh solid #3b2416; padding: 1vh; display: grid; place-items: center; }
+.big-dl .ic svg { width: 100%; height: 100%; }
+/* the same mustard focus ring as in the game */
+.big-dl:focus, .big-dl:focus-visible { outline: 6px solid #f2b705; outline-offset: 8px; transform: scale(1.08); filter: drop-shadow(0 0 18px rgba(242, 183, 5, .9)); }
+.tvp .steps { margin: 0; padding: 0 3vw 0 0; font-size: 3.6vh; font-weight: 800; text-align: right; line-height: 1.5; }
+.tvp .small { margin: 0; font-size: 2.8vh; font-weight: 700; opacity: .8; }

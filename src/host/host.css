@@ -407,3 +407,28 @@ svg.chef .arm-up-1 { animation: armUp1 .5s ease-in-out infinite alternate; }
 .ped.ready .ready-ask { display: none; }
 @keyframes askPulse { 50% { transform: translateX(-50%) scale(1.08); } }
 .sel-hint .ar { direction: ltr; }
+
+/* ------------------------------------------------ TV REMOTE / ARROWS FOCUS
+   One look everywhere: thick mustard ring + soft glow, a little bigger, and its chef / icon bounces.
+   Sizes are divided by the stage scale so the ring is 6 real pixels on any screen (readable from the couch). */
+.tvf { transition: scale .2s cubic-bezier(.3,1.6,.5,1), filter .2s; }
+body.navon .tvf {
+  outline: calc(6px / var(--ui-scale, 1)) solid #f2b705 !important;
+  outline-offset: calc(5px / var(--ui-scale, 1));
+  filter: drop-shadow(0 0 calc(14px / var(--ui-scale, 1)) rgba(242, 183, 5, .9)) drop-shadow(0 0 calc(4px / var(--ui-scale, 1)) rgba(255, 236, 160, .9));
+  scale: 1.08;
+  z-index: 50;
+}
+body.navon .ped.tvf { outline-offset: calc(2px / var(--ui-scale, 1)); border-radius: 40px; scale: 1.04; }
+body.navon .bubble.tvf { scale: 1.14; }
+body.navon .tvf svg.chef, body.navon .tvf > svg, body.navon .tvf > span > svg, body.navon .tvf .ic-play svg, body.navon .tvf .lock svg { animation: tvBounce .55s cubic-bezier(.3,1.9,.5,1); }
+@keyframes tvBounce { 0% { transform: translateY(0) scale(1); } 35% { transform: translateY(-14%) scale(1.08, .94); } 70% { transform: translateY(3%) scale(.97, 1.03); } 100% { transform: none; } }
+/* popups outside the scaled stage (update prompt) */
+body.navon .upd-modal .tvf { outline-width: 6px !important; outline-offset: 5px; filter: drop-shadow(0 0 14px rgba(242, 183, 5, .9)); }
+/* a TV has no touch screen, no window to make full screen and installs updates by itself */
+body.tv [data-act="fullscreen"], body.tv #dl-link { display: none !important; }
+.exit-row { display: flex; gap: 60px; justify-content: center; margin-top: 30px; }
+.exit-row .btn { min-width: 260px; }
+/* buttons inside a clipped group (difficulty switch): ring drawn inside */
+body.navon .seg button.tvf { outline-offset: calc(-8px / var(--ui-scale, 1)); scale: 1; filter: none; }
+body.navon .seg:has(.tvf) { filter: drop-shadow(0 0 calc(14px / var(--ui-scale, 1)) rgba(242, 183, 5, .9)); }

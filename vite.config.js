@@ -12,7 +12,7 @@ export default defineConfig({
     target: 'es2020',
     chunkSizeWarningLimit: 1500,
     rollupOptions: {
-      input: { main: resolve(__dirname, 'index.html'), controller: resolve(__dirname, 'controller.html'), download: resolve(__dirname, 'download/index.html') },
+      input: { main: resolve(__dirname, 'index.html'), controller: resolve(__dirname, 'controller.html'), download: resolve(__dirname, 'download/index.html'), tv: resolve(__dirname, 'tv/index.html') },
     },
   },
   server: { host: true },
@@ -21,9 +21,12 @@ export default defineConfig({
       // pages in sub-folders need the PWA manifest path one level up
       name: 'fix-subpage-manifest',
       apply: 'build',
+      configResolved(c) { this.outDir = c.build.outDir; },
       closeBundle() {
-        const f = resolve(__dirname, 'dist/download/index.html');
-        if (existsSync(f)) writeFileSync(f, readFileSync(f, 'utf8').replace('href="./manifest.webmanifest"', 'href="../manifest.webmanifest"'));
+        for (const sub of ['download', 'tv']) {
+          const f = resolve(__dirname, this.outDir || 'dist', sub, 'index.html');
+          if (existsSync(f)) writeFileSync(f, readFileSync(f, 'utf8').replace('href="./manifest.webmanifest"', 'href="../manifest.webmanifest"'));
+        }
       },
     },
     VitePWA({
