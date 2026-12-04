@@ -104,7 +104,7 @@ jobs:
     name: Android TV emulator (D-pad test)
     needs: android
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -121,7 +121,9 @@ jobs:
           api-level: 34
           target: android-tv
           arch: x86
-          profile: tv_1080p
+          profile: tv_720p
+          ram-size: 4096M
+          cores: 4
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
