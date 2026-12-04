@@ -235,6 +235,7 @@ svg.chef .arm-up-1 { animation: armUp1 .5s ease-in-out infinite alternate; }
 .served-line > div { font-size: 34px; font-weight: 800; background: rgba(255,250,242,.9); border: 5px solid var(--ol); border-radius: 999px; padding: 4px 26px; display: flex; gap: 6px; align-items: center; }
 .served-line img { width: 50px; height: 50px; }
 .complete-btns { position: absolute; bottom: 36px; left: 0; right: 0; display: flex; justify-content: center; gap: 60px; }
+.bravo.long { font-size: 112px; -webkit-text-stroke-width: 16px; }
 .complete-hint { position: absolute; right: 50px; bottom: 60px; font-size: 26px; padding: 8px 24px; }
 .complete-btns .btn.sel { outline: 8px solid #fff; outline-offset: 6px; }
 

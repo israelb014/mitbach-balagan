@@ -797,6 +797,7 @@ export class Renderer {
   drawBubbles() {
     const e = this.e, ctx = this.ctx;
     if (e.finished) return;
+    const nBub = this.players.filter((_, p) => { const t = e.targetFor(p); return t && t.prio >= 1; }).length;
     this.players.forEach((pl, p) => {
       this.bubblePop[p] = Math.max(0, (this.bubblePop[p] || 0) - 0.06);
       const tg = e.targetFor(p);
@@ -807,7 +808,8 @@ export class Renderer {
       const act = ACTIONS[st.action];
       const hint = this.hintFor(p) || '';
       // layout (RTL): [icon] [word] [key chip]
-      const maxW = e.kind === 'belt' ? Math.max(200, BELT.S / e.stations.length - 14) : 360;
+      // bubbles shrink to one station's width only when several players have one (so they never overlap)
+      const maxW = e.kind !== 'belt' ? 360 : nBub > 1 ? Math.max(200, BELT.S / e.stations.length - 14) : 520;
       let fs = 50;
       ctx.save();
       ctx.direction = 'rtl';

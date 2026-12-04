@@ -257,6 +257,33 @@ await test('flow: back to the title, pause/resume, "שוב", "שלב הבא", st
   await ctx.close();
 });
 
+await test('end screens + map: hint for key players, map lands on the newest level, last level offers the map (regressions)', async () => {
+  const { ctx, page, realErrors } = await open('?seed=17&notut');
+  await key(page, 'Space'); await waitFor(page, () => window.__mb.screen === 'select');
+  await key(page, 'Space'); await waitFor(page, () => window.__mb.screen === 'map', null, 4000);
+  await page.evaluate(() => window.__mb.startLevel(0));
+  await waitFor(page, () => window.__mb.countdown <= 0);
+  await page.evaluate(() => { const e = window.__mb.engine; e.served = 9; e.t = e.duration - 0.05; });
+  await waitFor(page, () => window.__mb.screen === 'complete', null, 6000);
+  assert(await page.isVisible('#complete-hint'), 'no "short press / long press" hint for a keyboard player on the end screen');
+  // back on the map, the level that just opened is selected
+  await page.evaluate(() => window.__mb.go('map'));
+  const sel = await page.evaluate(() => window.__mb.selLevel);
+  assert(sel === 1, `map selected level ${sel + 1}, not the newly opened level 2`);
+  // last level: no "next level", the whole game is celebrated and the button goes to the map
+  await page.evaluate(() => window.__mb.startLevel(7));
+  await waitFor(page, () => window.__mb.countdown <= 0, null, 8000);
+  await page.evaluate(() => { const e = window.__mb.engine; e.served = 30; e.t = e.duration - 0.05; });
+  await waitFor(page, () => window.__mb.screen === 'complete', null, 6000);
+  const txt = await page.textContent('#btn-next');
+  assert(txt.includes('למפה'), `last level offers "${txt.trim()}" instead of the map`);
+  assert((await page.textContent('#scr-complete .bravo')).includes('סיימתם'), 'finishing the last level is not celebrated');
+  await key(page, 'Space', 1200); // long press = choose (the default is the map)
+  await waitFor(page, () => window.__mb.screen === 'map', null, 4000);
+  assert(!realErrors().length, realErrors().join(' | '));
+  await ctx.close();
+});
+
 await test('fullscreen button, window resize, phone portrait + landscape keep the game usable', async () => {
   const { ctx, page, realErrors } = await open('?seed=16&notut');
   await page.click('#scr-lobby [data-act="fullscreen"]');

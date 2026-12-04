@@ -242,7 +242,7 @@ function uiFor(p) {
   if (screen === 'lobby') return { label: 'מתחילים', icon: 'play', active: true, hint: 'לחיצה – לבחירת שף' };
   if (screen === 'select') return { label: p.ready ? 'מוכן!' : 'מוכן?', icon: 'check', active: !p.ready, hint: p.ready ? 'מחכים לכולם' : 'לחיצה – מוכן · ארוכה – יציאה', arrows: true, hold: Math.round((p.holdK || 0) * 10) / 10 };
   if (screen === 'map') return { label: 'מתחילים', icon: 'play', active: true, hint: 'לחיצה – שלב אחר · ארוכה – מתחילים' };
-  if (screen === 'complete') return { label: completeChoice === 'next' ? 'שלב הבא' : 'שוב', icon: completeChoice === 'next' ? 'next' : 'retry', active: true, hint: 'לחיצה – להחליף · ארוכה – לבחור' };
+  if (screen === 'complete') return { label: completeChoice === 'next' ? (lastResult && lastResult.level >= LEVELS.length - 1 ? 'למפה' : 'שלב הבא') : 'שוב', icon: completeChoice === 'next' ? 'next' : 'retry', active: true, hint: 'לחיצה – להחליף · ארוכה – לבחור' };
   return { label: '', icon: 'wave', active: false, hint: '' };
 }
 
@@ -928,8 +928,13 @@ let confettiParts = [];
 function showComplete() {
   go('complete');
   const r = lastResult;
-  completeChoice = r.level < LEVELS.length - 1 ? 'next' : 'retry';
+  const last = r.level >= LEVELS.length - 1;
+  completeChoice = 'next';
   $('#btn-next').disabled = false;
+  // after the last level there is no next level: celebrate the whole game and offer the map instead
+  $('#btn-next').lastChild.textContent = last ? 'למפה' : 'שלב הבא';
+  $('#scr-complete .bravo').textContent = last && r.stars > 0 ? 'סיימתם את כל השלבים!' : 'כל הכבוד!';
+  $('#scr-complete .bravo').classList.toggle('long', last && r.stars > 0);
   const starsEl = $('#big-stars');
   starsEl.innerHTML = [0, 1, 2].map(() => `<div class="st">${UI.star('#e6dccb')}</div>`).join('');
   [0, 1, 2].forEach((k) => {
@@ -1019,7 +1024,7 @@ async function boot() {
   // expose for automated tests
   window.__mb = {
     get engine() { return engine; }, get players() { return players; }, get gamePlayers() { return gamePlayers; }, get screen() { return screen; },
-    get paused() { return paused; }, get countdown() { return countdown; }, get seed() { return lastSeed; }, get tut() { return tut; },
+    get paused() { return paused; }, get countdown() { return countdown; }, get seed() { return lastSeed; }, get tut() { return tut; }, get selLevel() { return selLevel; },
     renderer, inputDown, inputUp, act, startLevel, setPaused, go,
     setHold(v) { testHold = !!v; },
   };

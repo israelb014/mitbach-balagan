@@ -4,7 +4,8 @@ import { preview } from 'vite';
 import { chromium } from 'playwright';
 
 export async function serveDist(port = 4180) {
-  const server = await preview({ preview: { port, strictPort: false, host: '127.0.0.1' }, logLevel: 'silent' });
+  // DIST=other-dir tests another build (handy while a long run is serving dist/)
+  const server = await preview({ preview: { port, strictPort: false, host: '127.0.0.1' }, build: { outDir: process.env.DIST || 'dist' }, logLevel: 'silent' });
   const url = server.resolvedUrls.local[0];
   return { url, close: () => new Promise((r) => server.httpServer.close(r)) };
 }
