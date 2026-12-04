@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#e8483b" />
+  <meta name="description" content="מטבח בלגן – משחק בישול שיתופי לכל המשפחה. הטלפונים הם השלטים!" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>מטבח בלגן</title>
+  <script type="module" crossorigin src="./assets/main-Dxe0Rq6K.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BLXQ4ufn.js">
+  <link rel="modulepreload" crossorigin href="./assets/net-BgW3sUlC.js">
+  <link rel="modulepreload" crossorigin href="./assets/browser-Bh8J7Qmf.js">
+  <link rel="modulepreload" crossorigin href="./assets/bundler-BUFlI4Pb.js">
+  <link rel="stylesheet" crossorigin href="./assets/net-CFkexB-e.css">
+  <link rel="stylesheet" crossorigin href="./assets/main-Dcu90ESN.css">
+<link rel="manifest" href="./manifest.webmanifest"></head>
+<body class="host">
+  <div id="stage">
+    <canvas id="game"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <button class="icon-btn hud-menu" id="btn-pause" aria-label="תפריט"></button>
+      <div id="orders"></div>
+      <div class="hud-right">
+        <div class="score-pill"><span class="sp-star"></span><b id="score">0</b><span id="mini-stars"></span></div>
+        <div class="timer" id="timer"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" class="tr-bg"/><circle cx="60" cy="60" r="50" class="tr-fg" id="timer-ring"/></svg><b id="timer-text">0:00</b></div>
+      </div>
+      <div id="banner" class="banner hidden"></div>
+      <div id="tut" class="tut hidden"></div>
+    </div>
+    <!-- the touch player's button (character select + levels) -->
+    <button id="act-btn" class="act-btn hidden" aria-label="לחיצה"><svg class="ab-rm" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47"/></svg><span class="ab-icon"></span><span class="ab-word"></span><span class="ab-key"></span></button>
+
+    <!-- LOBBY -->
+    <section class="screen" id="scr-lobby">
+      <div class="glow"></div>
+      <div class="lobby-top">
+        <button class="icon-btn" data-act="settings" aria-label="הגדרות"></button>
+        <button class="icon-btn" data-act="fullscreen" aria-label="מסך מלא"></button>
+        <a class="btn white dl-link" id="dl-link" href="./download/"><span class="ic-dl"></span>הורדות</a>
+      </div>
+      <h1 class="logo"><span class="w1">מטבח</span><span class="w2">בלגן</span></h1>
+      <div class="join-card">
+        <div class="qr" id="qr"></div>
+        <div class="join-text">
+          <div class="scan">סרקו כדי להצטרף</div>
+          <div class="room-label">קוד חדר</div>
+          <div class="room-code" id="room-code">····</div>
+          <div class="net-status" id="net-status"><i></i><span>מתחבר...</span></div>
+        </div>
+      </div>
+      <div class="slots" id="slots"></div>
+      <div class="lobby-bottom">
+        <button class="btn red big hold" id="btn-start" data-act="start"><span class="hold-ring"></span>מתחילים!</button>
+        <div class="local-hint" id="local-hint"></div>
+      </div>
+    </section>
+
+    <!-- CHARACTER SELECT -->
+    <section class="screen hidden" id="scr-select">
+      <div class="glow"></div>
+      <h2 class="title">מי מבשל היום?</h2>
+      <div class="sel-join"><div class="sel-qr" id="sel-qr"></div><div><div class="sj-label">טלפון? סורקים</div><div class="sj-code" id="sel-code">····</div></div></div>
+      <div class="pedestals" id="pedestals"></div>
+      <div class="hint-pill sel-hint" id="sel-hint">
+        <span><b>לחיצה</b> מוכן</span><i></i>
+        <span><b>לחיצה ארוכה</b> יציאה</span><i></i>
+        <span class="hp-arrows"><b class="ar"></b> שף אחר</span>
+      </div>
+      <div class="select-bottom">
+        <button class="btn white" data-act="back"><span class="ic-home"></span>חזרה</button>
+        <button class="btn green big" data-act="toMap" disabled><span class="ic-play"></span>מתחילים!</button>
+      </div>
+    </section>
+
+    <!-- LEVEL MAP -->
+    <section class="screen hidden" id="scr-map">
+      <div class="map-bg" id="map-bg"></div>
+      <h2 class="title map-title">בחרו שלב</h2>
+      <div class="map-bubbles" id="map-bubbles"></div>
+      <div class="map-corner">
+        <button class="icon-btn" data-act="back" aria-label="חזרה"></button>
+        <button class="icon-btn" data-act="settings" aria-label="הגדרות"></button>
+      </div>
+      <div class="map-bottom">
+        <div class="hint-pill" id="map-hint"></div>
+        <button class="btn red big hold" data-act="play"><span class="hold-ring"></span><span class="ic-play"></span>מתחילים!</button>
+      </div>
+    </section>
+
+    <!-- LEVEL COMPLETE -->
+    <section class="screen hidden" id="scr-complete">
+      <canvas id="confetti"></canvas>
+      <div class="glow strong"></div>
+      <div class="big-stars" id="big-stars"></div>
+      <div class="celebrate" id="celebrate"></div>
+      <h2 class="bravo">כל הכבוד!</h2>
+      <div class="served-line" id="served-line"></div>
+      <div class="hint-pill complete-hint hidden" id="complete-hint">לחיצה – להחליף · לחיצה ארוכה – לבחור</div>
+      <div class="complete-btns">
+        <button class="btn red big hold" data-act="retry" id="btn-retry"><span class="hold-ring"></span>שוב</button>
+        <button class="btn green big hold" data-act="next" id="btn-next"><span class="hold-ring"></span>שלב הבא</button>
+      </div>
+    </section>
+
+    <!-- COUNTDOWN -->
+    <div id="countdown" class="hidden"></div>
+
+    <!-- PAUSE -->
+    <div class="overlay hidden" id="ovl-pause">
+      <div class="panel">
+        <h2>הפסקה</h2>
+        <div class="col">
+          <button class="btn green big" data-act="resume"><span class="ic-play"></span>ממשיכים</button>
+          <button class="btn white" data-act="retry">מתחילים מחדש</button>
+          <button class="btn white" data-act="toMapFromGame">למפת השלבים</button>
+          <button class="btn white" data-act="settings">הגדרות</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="overlay hidden" id="ovl-settings">
+      <div class="panel">
+        <button class="icon-btn close" data-act="closeSettings" aria-label="סגירה"></button>
+        <h2>הגדרות</h2>
+        <div class="set-row">
+          <span class="set-label">רמת קושי</span>
+          <div class="seg" id="seg-diff"><button data-diff="easy">קל</button><button data-diff="normal">רגיל</button></div>
+        </div>
+        <div class="set-row"><span class="set-label"><span class="ic-sound"></span>צלילים</span><button class="toggle" id="tg-sound"><i></i></button></div>
+        <div class="set-row"><span class="set-label"><span class="ic-music"></span>מוזיקה</span><button class="toggle" id="tg-music"><i></i></button></div>
+        <p class="set-note">במצב קל שום דבר לא נשרף והזמן ארוך יותר.</p>
+        <div class="version" id="version"></div>
+      </div>
+    </div>
+
+    <!-- BACK ON THE TITLE SCREEN (TV remote / phone back) -->
+    <div class="overlay hidden" id="ovl-exit">
+      <div class="panel">
+        <h2>לצאת מהמשחק?</h2>
+        <div class="row exit-row">
+          <button class="btn red big" id="exit-yes" data-act="exitYes">כן</button>
+          <button class="btn green big" id="exit-no" data-act="exitNo">לא</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PHONE OPENED THE TV PAGE -->
+    <div class="overlay hidden" id="ovl-phone">
+      <div class="panel">
+        <h2>זה טלפון?</h2>
+        <p>אפשר להשתמש בו בתור שלט למשחק</p>
+        <div class="col">
+          <a class="btn red big" href="./controller.html">להצטרף כשלט</a>
+          <button class="btn white" data-act="closePhone">לא, זה המסך הראשי</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
