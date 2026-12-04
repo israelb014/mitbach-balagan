@@ -4,7 +4,7 @@ import Peer from 'peerjs';
 import { Capacitor } from '@capacitor/core';
 import { CHEFS } from '../game/data.js';
 import { chefFaceSVG } from '../common/chefs.js';
-import { ICONS } from '../common/art.js';
+import { ICONS, UI } from '../common/art.js';
 import { PEER_PREFIX, PEER_OPTS } from '../common/net.js';
 import { initAudio, sfx } from '../common/audio.js';
 import { initUpdater } from '../common/updater.js';
@@ -241,15 +241,31 @@ function renderButton() {
   $('#big-btn').classList.toggle('idle', !u.active);
   $('#pad-hint').textContent = u.hint || '';
   $('#pad-tools').classList.toggle('hidden', u.screen === 'game');
+  // character select: arrows (and a swipe on the big button) change the chef
+  $('.pad-wrap').classList.toggle('arrows', !!u.arrows);
+  $('#cyc-l').classList.toggle('hidden', !u.arrows);
+  $('#cyc-r').classList.toggle('hidden', !u.arrows);
+  $('#hold-arc').style.setProperty('--h', u.hold || 0);
 }
+$('#cyc-l').innerHTML = UI.arrowL;
+$('#cyc-r').innerHTML = UI.arrowR;
+function cycle(dir) { initAudio(); sfx.pop(); vibrate(15); send({ t: 'cycle', dir }); }
+$('#cyc-l').addEventListener('click', () => cycle(-1));
+$('#cyc-r').addEventListener('click', () => cycle(1));
 
 const bigBtn = $('#big-btn');
-let isDown = false;
+let isDown = false, swipeX = 0, swiped = false;
+bigBtn.addEventListener('pointermove', (e) => {
+  if (!isDown || swiped || !(st.ui && st.ui.arrows)) return;
+  const dx = e.clientX - swipeX;
+  if (Math.abs(dx) > 50) { swiped = true; cycle(dx < 0 ? -1 : 1); }
+});
 bigBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   initAudio();
   if (isDown) return;
   isDown = true;
+  swipeX = e.clientX; swiped = false;
   try { bigBtn.setPointerCapture(e.pointerId); } catch {}
   send({ t: 'down' });
   bigBtn.classList.add('down');

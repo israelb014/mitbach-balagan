@@ -92,7 +92,7 @@ export class Renderer {
       const top = BELT.top - 46 - 230 * sc;
       return { x, y: top + 112 * sc, sc: 0.95 };
     }
-    return this.posSpot(e.posOwner.indexOf(p));
+    return this.posSpot(Math.max(0, e.posOwner.indexOf(p)));
   }
 
   posSpot(q) {
@@ -631,7 +631,7 @@ export class Renderer {
   drawChef(p, x, y, sc) {
     const ctx = this.ctx;
     const pl = this.players[p];
-    if (!pl) return;
+    if (!pl || (this.e && this.e.active && !this.e.active[p])) return; // left the level
     const id = pl.chef;
     const ca = this.chefAnim[p];
     const f = FUR[CHEFS[id].kind];

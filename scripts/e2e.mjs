@@ -38,9 +38,11 @@ await test('level 1 single player is playable with the on-screen button only (no
   // the real buttons, clicked with the mouse; nobody joined before "start"
   await page.click('#btn-start');
   await waitFor(page, () => window.__mb.screen === 'select');
-  assert(await page.evaluate(() => window.__mb.players.length === 1), 'player 1 was not created automatically');
-  await page.click('[data-act="toMap"]');
-  await waitFor(page, () => window.__mb.screen === 'map');
+  assert(await page.evaluate(() => window.__mb.players.length === 1 && window.__mb.players[0].src === 'touch'), 'player 1 (touch) was not created automatically');
+  assert(await page.isDisabled('#scr-select [data-act="toMap"]'), '"start" is enabled before anyone is ready');
+  // ready with the on-screen button; everybody ready -> the map opens by itself
+  await page.click('#act-btn');
+  await waitFor(page, () => window.__mb.screen === 'map', null, 4000);
   await page.click('#scr-map [data-act="play"]');
   await waitFor(page, () => window.__mb.screen === 'game');
   assert(await page.isVisible('#act-btn'), 'no on-screen action button');
@@ -89,6 +91,7 @@ await test('tutorial follows whichever player gets the first item (regression: s
 
 await test('space with a focused menu button presses for the player and does not pause', async () => {
   const { ctx, page } = await open({ width: 1920, height: 1080 }, {}, '?seed=2&notut');
+  await page.keyboard.press('Space'); // the Space player joins
   await page.evaluate(() => window.__mb.startLevel(0));
   await waitFor(page, () => window.__mb.countdown <= 0 && window.__mb.engine.targetFor(0) && window.__mb.engine.targetFor(0).prio >= 1);
   await page.focus('#btn-pause');
@@ -103,6 +106,7 @@ await test('space with a focused menu button presses for the player and does not
 
 await test('a key-up lost on tab switch does not block the next presses', async () => {
   const { ctx, page } = await open({ width: 1920, height: 1080 }, {}, '?seed=3&notut');
+  await page.keyboard.press('Space'); // the Space player joins
   await page.evaluate(() => window.__mb.startLevel(0));
   await waitFor(page, () => window.__mb.countdown <= 0 && window.__mb.engine.targetFor(0) && window.__mb.engine.targetFor(0).prio >= 1);
   await page.keyboard.down('Space'); // ...and the key-up never arrives
@@ -128,6 +132,7 @@ await test('clicking anywhere on the kitchen presses', async () => {
 
 await test('hiding the tab pauses, and any press resumes', async () => {
   const { ctx, page } = await open({ width: 1920, height: 1080 }, {}, '?seed=5&notut');
+  await page.keyboard.press('Space'); // the Space player joins
   await page.evaluate(() => window.__mb.startLevel(0));
   await waitFor(page, () => window.__mb.countdown <= 0);
   await page.evaluate(() => {

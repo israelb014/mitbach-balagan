@@ -23,8 +23,9 @@
       </div>
       <div id="banner" class="banner hidden"></div>
       <div id="tut" class="tut hidden"></div>
-      <button id="act-btn" class="act-btn" aria-label="לחיצה"><span class="ab-icon"></span><span class="ab-word"></span><span class="ab-key"></span></button>
     </div>
+    <!-- the touch player's button (character select + levels) -->
+    <button id="act-btn" class="act-btn hidden" aria-label="לחיצה"><svg class="ab-rm" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47"/></svg><span class="ab-icon"></span><span class="ab-word"></span><span class="ab-key"></span></button>
 
     <!-- LOBBY -->
     <section class="screen" id="scr-lobby">
@@ -55,11 +56,16 @@
     <section class="screen hidden" id="scr-select">
       <div class="glow"></div>
       <h2 class="title">מי מבשל היום?</h2>
+      <div class="sel-join"><div class="sel-qr" id="sel-qr"></div><div><div class="sj-label">טלפון? סורקים</div><div class="sj-code" id="sel-code">····</div></div></div>
       <div class="pedestals" id="pedestals"></div>
+      <div class="hint-pill sel-hint" id="sel-hint">
+        <span><b>לחיצה</b> מוכן</span><i></i>
+        <span><b>לחיצה ארוכה</b> יציאה</span><i></i>
+        <span class="hp-arrows"><b class="ar"></b> שף אחר</span>
+      </div>
       <div class="select-bottom">
         <button class="btn white" data-act="back"><span class="ic-home"></span>חזרה</button>
-        <div class="hint-pill">לחצו על הכפתור כשאתם מוכנים</div>
-        <button class="btn green big hold" data-act="toMap"><span class="hold-ring"></span>המשך</button>
+        <button class="btn green big" data-act="toMap" disabled><span class="ic-play"></span>מתחילים!</button>
       </div>
     </section>
 

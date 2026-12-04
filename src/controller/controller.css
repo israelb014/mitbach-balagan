@@ -69,3 +69,13 @@ body.ctrl {
 .reconnect { position: fixed; inset: 0; background: rgba(253,243,225,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; font-size: 26px; font-weight: 900; z-index: 10; }
 .spinner { width: 90px; height: 90px; border-radius: 50%; border: 12px solid #efe4d2; border-top-color: var(--tomato); animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* character select: change chef */
+.pad-wrap { position: relative; }
+.cyc { position: absolute; top: 50%; width: 76px; height: 76px; margin-top: -38px; border-radius: 50%; background: #fffaf2; border: 6px solid var(--ol); box-shadow: 0 6px 0 var(--ol); padding: 12px; z-index: 3; }
+.cyc.l { left: 6px; } .cyc.r { right: 6px; }
+.cyc:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--ol); }
+.cyc svg { width: 100%; height: 100%; display: block; }
+.hold-arc { position: absolute; left: 50%; top: 50%; width: min(78vw, 46vh); height: min(78vw, 46vh); transform: translate(-50%, -50%) rotate(-90deg); pointer-events: none; opacity: calc(var(--h, 0) * 8); z-index: 2; }
+.hold-arc circle { fill: none; stroke: #e8483b; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 295.3; stroke-dashoffset: calc(295.3 * (1 - var(--h, 0))); }
+.pad-wrap.arrows .big-btn { width: min(62vw, 56dvh); }

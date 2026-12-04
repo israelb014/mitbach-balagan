@@ -45,6 +45,7 @@ if (isNativeShell()) $('#dl-link').remove(); // the installed apps update themse
 $$('[data-act="closeSettings"]').forEach((b) => (b.innerHTML = UI.close));
 $$('.ic-home').forEach((n) => (n.innerHTML = UI.home));
 $$('.ic-play').forEach((n) => (n.innerHTML = UI.play));
+$$('.hp-arrows .ar').forEach((n) => (n.innerHTML = UI.arrowL + UI.arrowR));
 $('.ic-sound').innerHTML = UI.sound;
 $('.ic-music').innerHTML = UI.music;
 $('.sp-star').innerHTML = UI.star();
@@ -56,7 +57,10 @@ $('#local-hint').innerHTML = `
   <span>${UI.gamepad} כל כפתור בשלט</span>`;
 
 // ------------------------------------------------------------ players
-// player: { chef, name, src, cid?, ready, connected, down, holdStart, holdFired, ui }
+// Every player is bound to exactly ONE device for the whole game (p.src):
+//   key0..key3 = the Space / Enter / A / L keys, pad<i> = gamepad i, touch = the on-screen button
+//   (and mouse / taps on the kitchen), phone:<id> = a phone controller.
+// player: { chef, name, src, cid?, ready, connected, down, holdStart, holdFired, holdK, ui, awaySince, benched }
 let players = [];
 let screen = 'lobby';
 let engine = null;
@@ -67,18 +71,39 @@ let selLevel = Math.min(save.level || 0, 7);
 let completeChoice = 'next';
 let lastResult = null;
 
+const KEY_NAME = { key0: 'רווח', key1: 'Enter', key2: 'A', key3: 'L' };
+// each keyboard player has their own pair of keys to change chef
+const KEY_LR = { key0: ['ArrowLeft', 'ArrowRight'], key1: ['BracketLeft', 'BracketRight'], key2: ['KeyQ', 'KeyW'], key3: ['KeyK', 'Semicolon'] };
+const LR_NAME = { key0: ['←', '→'], key1: ['[', ']'], key2: ['Q', 'W'], key3: ['K', ';'] };
+const AWAY_LIMIT = 10000; // a device that is gone this long frees its slot (menus) or its stations (in a level)
+
+function devKind(src) { return src.startsWith('phone') ? 'phone' : src.startsWith('pad') ? 'pad' : src === 'touch' ? 'touch' : 'key'; }
+function devIcon(src) { return { phone: UI.phone, pad: UI.gamepad, touch: UI.hand, key: UI.keyboard }[devKind(src)]; }
+function devLabel(src) {
+  const k = devKind(src);
+  if (k === 'key') return KEY_NAME[src];
+  if (k === 'pad') return String(Number(src.slice(3)) + 1);
+  if (k === 'touch') return COARSE ? 'מגע' : 'עכבר';
+  return 'טלפון';
+}
+
 function freeChef(pref) {
   const used = new Set(players.map((p) => p.chef));
   if (pref != null && pref >= 0 && pref < 4 && !used.has(pref)) return pref;
   for (let i = 0; i < 4; i++) if (!used.has(i)) return i;
   return -1;
 }
+function nextFreeChef(from, dir) {
+  const used = new Set(players.map((p) => p.chef));
+  for (let k = 1; k < 4; k++) { const c = (((from + dir * k) % 4) + 4) % 4; if (!used.has(c)) return c; }
+  return from;
+}
 
 function addPlayer(src, chef, name, cid) {
-  if (players.length >= 4) return null;
+  if (players.length >= 4 || playerBySrc(src)) return null;
   const c = freeChef(chef);
   if (c < 0) return null;
-  const p = { chef: c, name: (name || '').trim().slice(0, 12) || CHEFS[c].name, customName: !!(name && name.trim() && name.trim() !== CHEFS[chef]?.name), src, cid, ready: false, connected: true, down: false, holdStart: 0, holdFired: false, ui: '' };
+  const p = { chef: c, name: (name || '').trim().slice(0, 12) || CHEFS[c].name, customName: !!(name && name.trim() && name.trim() !== CHEFS[chef]?.name), src, cid, ready: false, connected: true, down: false, holdStart: 0, holdFired: false, holdK: 0, ui: '', awaySince: 0, benched: false };
   players.push(p);
   sfx.join();
   refreshPlayers();
@@ -86,9 +111,27 @@ function addPlayer(src, chef, name, cid) {
 }
 
 function removePlayer(p) {
+  if (!players.includes(p)) return;
   players = players.filter((x) => x !== p);
   if (p.cid) net.send(p.cid, { t: 'kicked' });
+  // leaving in the middle of a level: the stations pass to the others
+  const gi = gamePlayers.indexOf(p);
+  if (screen === 'game' && engine && gi >= 0) engine.setActive(gi, false);
   refreshPlayers();
+  if (screen === 'select') checkAllReady();
+}
+
+function cycleChef(p, dir) {
+  if (!p || (screen !== 'select' && screen !== 'lobby')) return;
+  const c = nextFreeChef(p.chef, dir);
+  if (c === p.chef) { sfx.miss(); return; }
+  if (!p.customName) p.name = CHEFS[c].name;
+  p.chef = c;
+  if (p.cid) net.send(p.cid, { t: 'welcome', chef: p.chef, name: p.name });
+  sfx.pop();
+  refreshPlayers();
+  const ped = $$('#pedestals .ped')[players.indexOf(p)];
+  if (ped) { ped.classList.remove('swap', 'swap-l', 'swap-r'); void ped.offsetWidth; ped.classList.add('swap', dir < 0 ? 'swap-l' : 'swap-r'); }
 }
 
 function playerBySrc(src) { return players.find((p) => p.src === src); }
@@ -99,12 +142,37 @@ function refreshPlayers() {
   broadcastInfo();
 }
 
+// a device went away (phone lost its connection, gamepad unplugged)
+function markAway(p) {
+  if (!p.connected) return;
+  p.connected = false; p.down = false; p.awaySince = performance.now();
+  refreshPlayers();
+}
+function markBack(p) {
+  p.connected = true; p.awaySince = 0;
+  const gi = gamePlayers.indexOf(p);
+  if (p.benched && screen === 'game' && engine && gi >= 0) engine.setActive(gi, true);
+  p.benched = false;
+  refreshPlayers();
+}
+function checkAway() {
+  const now = performance.now();
+  for (const p of [...players]) {
+    if (p.connected || now - p.awaySince < AWAY_LIMIT) continue;
+    const gi = gamePlayers.indexOf(p);
+    if (screen === 'game' && engine && gi >= 0) {
+      if (!p.benched) { p.benched = true; engine.setActive(gi, false); }
+    } else if (screen !== 'game') removePlayer(p);
+  }
+}
+
 // ------------------------------------------------------------ networking (phones)
 const net = new HostNet({
   onCode(code) {
     $('#room-code').textContent = code;
+    $('#sel-code').textContent = code;
     const url = controllerURL(code);
-    QRCode.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#3b2416', light: '#ffffff' } }).then((svg) => ($('#qr').innerHTML = svg));
+    QRCode.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#3b2416', light: '#ffffff' } }).then((svg) => { $('#qr').innerHTML = svg; $('#sel-qr').innerHTML = svg; });
   },
   onStatus(s) {
     const n = $('#net-status');
@@ -115,13 +183,11 @@ const net = new HostNet({
   onHello(cid, msg) {
     let p = players.find((x) => x.cid === cid);
     if (p) {
-      p.connected = true;
+      if (!p.connected) markBack(p);
       if (screen !== 'game' && msg.chef != null && msg.chef !== p.chef && freeChef(msg.chef) === msg.chef) p.chef = msg.chef;
       if (msg.name) p.name = String(msg.name).slice(0, 12);
     } else {
-      if (screen === 'game' || screen === 'complete') {
-        // late joiners wait for the next level
-      }
+      // a phone that joins during a level waits for the next one
       p = addPlayer('phone:' + cid, msg.chef, msg.name, cid);
       if (!p) { net.send(cid, { t: 'full' }); return; }
     }
@@ -141,26 +207,20 @@ const net = new HostNet({
       net.send(cid, { t: 'welcome', chef: p.chef, name: p.name });
       sfx.pop();
       refreshPlayers();
-    }
+    } else net.send(cid, { t: 'welcome', chef: p.chef, name: p.name });
   },
+  onCycle(cid, dir) { cycleChef(players.find((x) => x.cid === cid), dir < 0 ? -1 : 1); },
   onName(cid, name) {
     const p = players.find((x) => x.cid === cid);
     if (p && name) { p.name = String(name).slice(0, 12); p.customName = true; refreshPlayers(); }
   },
   onQuit(cid) {
     const p = players.find((x) => x.cid === cid);
-    if (p && screen !== 'game') removePlayer(p);
+    if (p) removePlayer(p);
   },
   onLeave(cid) {
     const p = players.find((x) => x.cid === cid);
-    if (!p) return;
-    p.connected = false;
-    p.down = false;
-    refreshPlayers();
-    // phones that never come back are removed while in the menus
-    setTimeout(() => {
-      if (!p.connected && screen !== 'game' && players.includes(p)) removePlayer(p);
-    }, 25000);
+    if (p) markAway(p);
   },
 });
 
@@ -179,8 +239,8 @@ function uiFor(p) {
     const u = engine.uiFor(gi);
     return { label: ACTIONS[u.action].word, icon: ACTIONS[u.action].icon, active: u.active, hint: '' };
   }
-  if (screen === 'lobby') return { label: 'שלום!', icon: 'wave', active: true, hint: 'לחיצה ארוכה – מתחילים' };
-  if (screen === 'select') return { label: p.ready ? 'מוכן!' : 'מוכן?', icon: 'check', active: !p.ready, hint: p.ready ? 'מחכים לכולם' : 'לוחצים כשמוכנים' };
+  if (screen === 'lobby') return { label: 'מתחילים', icon: 'play', active: true, hint: 'לחיצה – לבחירת שף' };
+  if (screen === 'select') return { label: p.ready ? 'מוכן!' : 'מוכן?', icon: 'check', active: !p.ready, hint: p.ready ? 'מחכים לכולם' : 'לחיצה – מוכן · ארוכה – יציאה', arrows: true, hold: Math.round((p.holdK || 0) * 10) / 10 };
   if (screen === 'map') return { label: 'מתחילים', icon: 'play', active: true, hint: 'לחיצה – שלב אחר · ארוכה – מתחילים' };
   if (screen === 'complete') return { label: completeChoice === 'next' ? 'שלב הבא' : 'שוב', icon: completeChoice === 'next' ? 'next' : 'retry', active: true, hint: 'לחיצה – להחליף · ארוכה – לבחור' };
   return { label: '', icon: 'wave', active: false, hint: '' };
@@ -200,17 +260,20 @@ function syncPhones() {
 }
 
 // ------------------------------------------------------------ input
-const HOLD_TIME = 0.9;
+const HOLD_TIME = 0.9;   // map / level complete: long press = choose
+const REMOVE_TIME = 1.5; // character select: long press = leave the game
 
 function inputDown(src) {
   initAudio();
   let p = playerBySrc(src);
   if (!p) {
-    if (src.startsWith('phone:')) return;
-    if (screen === 'lobby' || screen === 'select' || screen === 'map') {
-      p = addPlayer(src);
-      if (p) waveSlot(p);
-    }
+    // a new device joins on the title or character-select screen and gets the next free slot
+    if (src.startsWith('phone:') || (screen !== 'lobby' && screen !== 'select')) return;
+    p = addPlayer(src);
+    if (!p) { sfx.miss(); return; }
+    if (screen === 'lobby') go('select');
+    p.down = true; p.holdStart = performance.now(); p.holdFired = true; // this press only joins
+    bumpPed(p);
     return;
   }
   // in a level every press counts, even if a key-up got lost (tab switch, focus change...)
@@ -220,7 +283,7 @@ function inputDown(src) {
   p.holdFired = false;
   switch (screen) {
     case 'game':
-      if (paused) { setPaused(false); return; }
+      if (paused) { setPaused(false); p.holdFired = true; return; }
       if (engine && countdown <= 0) {
         const gi = gamePlayers.indexOf(p);
         if (gi >= 0) {
@@ -230,13 +293,7 @@ function inputDown(src) {
         }
       }
       break;
-    case 'lobby': waveSlot(p); sfx.wave(); break;
-    case 'select':
-      p.ready = !p.ready;
-      p.ready ? sfx.ready2() : sfx.click();
-      renderPedestals();
-      checkAllReady();
-      break;
+    case 'lobby': p.holdFired = true; go('select'); p.down = true; break;
   }
 }
 
@@ -244,7 +301,14 @@ function inputUp(src) {
   const p = playerBySrc(src);
   if (!p || !p.down) return;
   p.down = false;
+  p.holdK = 0;
   if (p.holdFired) return;
+  if (screen === 'select') {
+    p.ready = !p.ready;
+    p.ready ? sfx.ready2() : sfx.click();
+    renderPedestals();
+    checkAllReady();
+  }
   if (screen === 'map') { cycleLevel(1); }
   if (screen === 'complete') { completeChoice = completeChoice === 'next' ? 'retry' : 'next'; renderCompleteChoice(); sfx.click(); }
 }
@@ -252,10 +316,15 @@ function inputUp(src) {
 function updateHolds() {
   const now = performance.now();
   let best = 0;
-  for (const p of players) {
-    if (!p.down || p.holdFired) continue;
-    const k = (now - p.holdStart) / 1000 / HOLD_TIME;
-    if (screen === 'lobby' || screen === 'map' || screen === 'complete') {
+  for (const p of [...players]) {
+    if (!p.down || p.holdFired) { p.holdK = 0; continue; }
+    const sec = (now - p.holdStart) / 1000;
+    if (screen === 'select') {
+      // the ring fills up after a short moment, so a normal press never shows it
+      p.holdK = Math.min(1, Math.max(0, (sec - 0.3) / (REMOVE_TIME - 0.3)));
+      if (sec >= REMOVE_TIME) { p.holdFired = true; p.holdK = 0; sfx.whoosh(); removePlayer(p); }
+    } else if (screen === 'map' || screen === 'complete') {
+      const k = sec / HOLD_TIME;
       best = Math.max(best, Math.min(1, k));
       if (k >= 1) { p.holdFired = true; primaryAction(); }
     }
@@ -264,6 +333,7 @@ function updateHolds() {
     const isTarget = screen !== 'complete' || b.dataset.act === completeChoice;
     b.style.setProperty('--hold', isTarget ? best : 0);
   });
+  if (screen === 'select') $$('#pedestals .ped').forEach((el, i) => el.style.setProperty('--rm', players[i] ? players[i].holdK || 0 : 0));
 }
 
 function primaryAction() {
@@ -280,14 +350,20 @@ addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return;
   const src = KEYS[e.code];
   if (src) { e.preventDefault(); if (!e.repeat) inputDown(src); return; }
+  for (const k in KEY_LR) {
+    const i = KEY_LR[k].indexOf(e.code);
+    if (i < 0) continue;
+    if (e.code.startsWith('Arrow')) e.preventDefault();
+    if (e.repeat) return;
+    const dir = i === 0 ? -1 : 1;
+    if (screen === 'select' || screen === 'lobby') cycleChef(playerBySrc(k), dir); // only this player's own chef
+    else if (screen === 'map') cycleLevel(-dir);
+    return;
+  }
   if (e.code === 'Escape') {
     if (!$('#ovl-settings').classList.contains('hidden')) act('closeSettings');
     else if (screen === 'game') setPaused(!paused);
     else if (screen === 'map' || screen === 'select') act('back');
-  }
-  if (screen === 'map') {
-    if (e.code === 'ArrowLeft') cycleLevel(1);
-    if (e.code === 'ArrowRight') cycleLevel(-1);
   }
   if (e.code === 'KeyF' && !e.repeat) toggleFullscreen();
 });
@@ -299,7 +375,7 @@ addEventListener('keyup', (e) => {
 });
 // keys released while the window had no focus never send keyup: forget them
 function releaseAll() {
-  for (const p of players) if (p.down && !p.src.startsWith('phone:')) { p.down = false; p.holdFired = true; }
+  for (const p of players) if (p.down && !p.src.startsWith('phone:')) { p.down = false; p.holdFired = true; p.holdK = 0; }
 }
 addEventListener('blur', releaseAll);
 document.addEventListener('visibilitychange', () => {
@@ -309,12 +385,14 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-// gamepads (PS5 DualSense / Xbox / generic, standard mapping)
+// gamepads (PS5 DualSense / Xbox / generic, standard mapping): each pad is its own player
 const padState = {};
 function pollPads() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  const seen = new Set();
   for (const gp of pads) {
-    if (!gp) continue;
+    if (!gp || gp.connected === false) continue;
+    seen.add(gp.index);
     const st = padState[gp.index] || (padState[gp.index] = { face: false, start: false, left: false, right: false });
     const face = [0, 1, 2, 3].some((i) => gp.buttons[i] && gp.buttons[i].pressed);
     if (face && !st.face) inputDown('pad' + gp.index);
@@ -325,8 +403,19 @@ function pollPads() {
     st.start = start;
     const left = !!(gp.buttons[14] && gp.buttons[14].pressed) || gp.axes[0] < -0.6;
     const right = !!(gp.buttons[15] && gp.buttons[15].pressed) || gp.axes[0] > 0.6;
-    if (screen === 'map') { if (left && !st.left) cycleLevel(1); if (right && !st.right) cycleLevel(-1); }
+    const dir = left && !st.left ? -1 : right && !st.right ? 1 : 0;
+    if (dir) {
+      if (screen === 'select' || screen === 'lobby') cycleChef(playerBySrc('pad' + gp.index), dir);
+      else if (screen === 'map') cycleLevel(-dir);
+    }
     st.left = left; st.right = right;
+  }
+  // an unplugged pad: its player is away (slot / stations are freed after 10 seconds)
+  for (const p of players) {
+    if (!p.src.startsWith('pad')) continue;
+    const on = seen.has(Number(p.src.slice(3)));
+    if (!on && p.connected) markAway(p);
+    else if (on && !p.connected) markBack(p);
   }
 }
 
@@ -334,44 +423,48 @@ function pollPads() {
 document.addEventListener('click', (e) => {
   initAudio();
   const b = e.target.closest('[data-act]');
-  if (b) { sfx.click(); act(b.dataset.act, b); }
+  if (b && !b.disabled) { sfx.click(); act(b.dataset.act, b); }
   // never leave focus on a button: Space/Enter belong to the players
   const f = document.activeElement;
   if (f && f !== document.body && f.tagName !== 'INPUT' && f.blur) f.blur();
 });
 
-// the host screen is always playable without a phone: on-screen button + click/tap on the kitchen
+// The touch player: the on-screen button (and mouse clicks / taps on the kitchen) is ONE device.
 function hostPlayer() {
-  return gamePlayers.find((p) => p.src === 'key0') || gamePlayers[0] || null;
-}
-function hostDown() {
-  if (screen !== 'game') return;
-  const p = hostPlayer();
-  if (p) inputDown(p.src);
-}
-function hostUp() {
-  const p = hostPlayer();
-  if (p) inputUp(p.src);
+  return gamePlayers.find((p) => p.src === 'touch') || null;
 }
 const actBtn = $('#act-btn');
+let swipe = null;
 actBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault(); e.stopPropagation();
   try { actBtn.setPointerCapture(e.pointerId); } catch {}
   actBtn.classList.add('down');
-  hostDown();
+  swipe = { x: e.clientX, done: false };
+  inputDown('touch');
 });
-const actBtnUp = (e) => { actBtn.classList.remove('down'); if (e) e.stopPropagation(); hostUp(); };
+actBtn.addEventListener('pointermove', (e) => {
+  // swipe left / right on the button = change chef (character select)
+  if (!swipe || swipe.done || screen !== 'select') return;
+  const r = stage.getBoundingClientRect();
+  const dx = ((e.clientX - swipe.x) / r.width) * 1920;
+  if (Math.abs(dx) > 60) {
+    swipe.done = true;
+    const p = playerBySrc('touch');
+    if (p) { p.holdFired = true; cycleChef(p, dx < 0 ? -1 : 1); }
+  }
+});
+const actBtnUp = (e) => { actBtn.classList.remove('down'); swipe = null; if (e) e.stopPropagation(); inputUp('touch'); };
 actBtn.addEventListener('pointerup', actBtnUp);
 actBtn.addEventListener('pointercancel', actBtnUp);
 actBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 const canvasEl = $('#game');
 canvasEl.addEventListener('pointerdown', (e) => {
-  if (screen !== 'game' || e.button > 0) return;
+  if (screen !== 'game' || e.button > 0 || !hostPlayer()) return;
   e.preventDefault();
   initAudio();
-  hostDown();
+  inputDown('touch');
 });
-canvasEl.addEventListener('pointerup', () => { if (screen === 'game') hostUp(); });
+canvasEl.addEventListener('pointerup', () => { if (screen === 'game' && hostPlayer()) inputUp('touch'); });
 canvasEl.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return;
   const r = stage.getBoundingClientRect();
@@ -383,31 +476,41 @@ canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
 // which key / button each player presses (shown in the action bubbles)
 function hintFor(p) {
   if (!p) return '';
-  if (p.src === 'key0') return COARSE ? 'נגיעה' : 'רווח';
-  if (p.src === 'key1') return 'Enter';
-  if (p.src === 'key2') return 'A';
-  if (p.src === 'key3') return 'L';
-  return 'כפתור';
+  const k = devKind(p.src);
+  if (k === 'key') return KEY_NAME[p.src];
+  if (k === 'pad') return 'שלט ' + devLabel(p.src);
+  if (k === 'touch') return COARSE ? 'נגיעה' : 'עכבר';
+  return 'טלפון';
 }
 renderer.hintFor = (gi) => hintFor(gamePlayers[gi]);
 
 function pressFx(p) {
-  if (p === hostPlayer()) { actBtn.classList.remove('hit'); void actBtn.offsetWidth; actBtn.classList.add('hit'); }
+  if (p.src === 'touch') { actBtn.classList.remove('hit'); void actBtn.offsetWidth; actBtn.classList.add('hit'); }
 }
 
 let lastBtnKey = '';
 function updateActBtn() {
-  const p = hostPlayer();
-  if (screen !== 'game' || !p) return;
-  const u = uiFor(p);
-  const key = [u.icon, u.label, u.active, p.chef, paused].join('|');
+  let show = false, u = null, p = null;
+  if (screen === 'game') {
+    p = hostPlayer();
+    if (p) { show = true; u = uiFor(p); }
+  } else if (screen === 'select') {
+    p = playerBySrc('touch');
+    show = true;
+    u = p ? uiFor(p) : { label: 'הצטרפות', icon: 'wave', active: players.length < 4 };
+  }
+  actBtn.classList.toggle('hidden', !show);
+  if (!show) { lastBtnKey = ''; return; }
+  actBtn.style.setProperty('--rm', p && screen === 'select' ? p.holdK || 0 : 0);
+  const key = [screen, u.icon, u.label, u.active, p ? p.chef : -1, paused].join('|');
   if (key === lastBtnKey) return;
   lastBtnKey = key;
-  actBtn.style.setProperty('--chef', CHEFS[p.chef].color);
+  actBtn.style.setProperty('--chef', p ? CHEFS[p.chef].color : '#9a8f80');
   actBtn.classList.toggle('active', !!u.active);
+  actBtn.classList.toggle('joined', !!p);
   actBtn.querySelector('.ab-icon').innerHTML = ICONS[u.icon] || ICONS.wave;
   actBtn.querySelector('.ab-word').textContent = u.label;
-  actBtn.querySelector('.ab-key').textContent = p.src === 'key0' && !COARSE ? 'רווח' : '';
+  actBtn.querySelector('.ab-key').innerHTML = `${UI.hand}${COARSE ? 'מגע' : 'עכבר'}`;
 }
 
 // ------------------------------------------------------------ level 1 tutorial (3 steps, waits for the first real press)
@@ -467,15 +570,19 @@ const tutFrozen = () => !!(tut && tut.step === 1);
 function act(a, el) {
   switch (a) {
     case 'start':
-      if (!players.length) addPlayer('key0');
+      // nobody joined yet: whoever clicked / tapped becomes player 1 (the touch player)
+      if (!players.length) addPlayer('touch');
       go('select');
       break;
     case 'back':
       if (screen === 'map') go('select'); else go('lobby');
       break;
-    case 'toMap': go('map'); break;
+    case 'toMap':
+      if (players.some((p) => p.ready)) go('map');
+      else { sfx.miss(); const h = $('#sel-hint'); h.classList.remove('shake'); void h.offsetWidth; h.classList.add('shake'); }
+      break;
     case 'play': if (unlocked(selLevel)) startLevel(selLevel); break;
-    case 'retry': $('#ovl-pause').classList.add('hidden'); paused = false; startLevel(lastResult ? lastResult.level : selLevel); break;
+    case 'retry': $('#ovl-pause').classList.add('hidden'); paused = false; startLevel(screen === 'game' && engine ? engine.levelIndex : lastResult ? lastResult.level : selLevel); break;
     case 'next': {
       const nxt = (lastResult ? lastResult.level : selLevel) + 1;
       if (nxt < LEVELS.length) { selLevel = nxt; startLevel(nxt); } else { go('map'); }
@@ -489,9 +596,15 @@ function act(a, el) {
     case 'closePhone': $('#ovl-phone').classList.add('hidden'); break;
     case 'kick': {
       const p = players[Number(el.dataset.i)];
-      if (p) removePlayer(p);
+      if (p) { sfx.whoosh(); removePlayer(p); }
       break;
     }
+    case 'chefPrev': cycleChef(players[Number(el.dataset.i)], -1); break;
+    case 'chefNext': cycleChef(players[Number(el.dataset.i)], 1); break;
+    case 'joinTouch':
+      // tapping an empty slot = the touch device asks to join
+      if (!playerBySrc('touch')) { inputDown('touch'); inputUp('touch'); }
+      break;
   }
 }
 
@@ -512,19 +625,21 @@ function go(s) {
   const el = $('#scr-' + s);
   if (el) { el.classList.remove('hidden'); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
   if (s === 'lobby') renderSlots();
-  if (s === 'select') renderPedestals();
+  if (s === 'select') { pedKey = ''; renderPedestals(); }
   if (s === 'map') renderMap();
-  players.forEach((p) => { p.down = false; });
+  players.forEach((p) => { p.down = false; p.holdK = 0; });
+  lastBtnKey = '';
+  updateActBtn();
   broadcastInfo();
 }
 
-function waveSlot(p) {
+function bumpPed(p) {
   const i = players.indexOf(p);
-  const slot = $$('#slots .slot')[i];
-  if (slot) { slot.classList.remove('wave'); void slot.offsetWidth; slot.classList.add('wave'); }
+  for (const sel of ['#slots .slot', '#pedestals .ped']) {
+    const n = $$(sel)[i];
+    if (n) { n.classList.remove('wave'); void n.offsetWidth; n.classList.add('wave'); }
+  }
 }
-
-const SRC_ICON = (src) => (src.startsWith('phone') ? UI.phone : src.startsWith('pad') ? UI.gamepad : UI.keyboard);
 
 function renderSlots() {
   const wrap = $('#slots');
@@ -532,7 +647,7 @@ function renderSlots() {
   for (let i = 0; i < 4; i++) {
     const p = players[i];
     if (p) {
-      h += `<div class="slot on"><div class="ring">${chefFaceSVG(p.chef)}</div><div class="nm">${esc(p.name)}</div><div class="src">${SRC_ICON(p.src)}</div><button class="kick" data-act="kick" data-i="${i}" aria-label="הסרה">${UI.close}</button></div>`;
+      h += `<div class="slot on ${p.connected ? '' : 'away'}"><div class="ring">${chefFaceSVG(p.chef)}</div><div class="nm">${esc(p.name)}</div><div class="src">${devIcon(p.src)}</div><button class="kick" data-act="kick" data-i="${i}" aria-label="הסרה">${UI.close}</button></div>`;
     } else {
       h += `<div class="slot empty"><div class="ring"><div class="silhouette">${chefFaceSVG(i, { bg: false })}</div></div><div class="nm"></div></div>`;
     }
@@ -540,51 +655,60 @@ function renderSlots() {
   wrap.innerHTML = h;
 }
 
-function renderPedestals() {
-  const wrap = $('#pedestals');
-  let h = '';
-  for (let c = 0; c < 4; c++) {
-    const p = players.find((x) => x.chef === c);
-    const ch = CHEFS[c];
-    h += `<div class="ped ${p ? '' : 'free'} ${p && p.ready ? 'ready' : ''}" style="--c:${ch.color}" data-chef="${c}">
-      <div class="tag" style="background:${ch.color}">${esc(p ? p.name : ch.name)}</div>
-      ${chefSVG(c, { pose: p && p.ready ? 'up' : 'wave', shadow: false })}
-      <div class="ready-badge">${ICONS.check.replace('<svg ', '<svg width="54" height="54" ')}מוכן!</div>
-      <div class="cyl"><div class="body"></div><div class="top"></div></div>
-    </div>`;
-  }
-  wrap.innerHTML = h;
+// device chip: icon + which key / pad number
+function devChip(p) {
+  const k = devKind(p.src);
+  const keys = k === 'key' ? `<span class="lr"><kbd>${LR_NAME[p.src][0]}</kbd><kbd>${LR_NAME[p.src][1]}</kbd></span>` : '';
+  return `<div class="dev dev-${k}"><span class="dev-ic">${devIcon(p.src)}</span><b dir="auto">${esc(devLabel(p.src))}</b>${keys}</div>`;
 }
 
-$('#pedestals').addEventListener('click', (e) => {
-  const ped = e.target.closest('.ped');
-  if (!ped) return;
-  const c = Number(ped.dataset.chef);
-  const p = players.find((x) => x.chef === c);
-  if (p) {
-    // cycle this player's chef to the next free one
-    for (let k = 1; k < 4; k++) {
-      const n = (c + k) % 4;
-      if (!players.some((x) => x.chef === n)) {
-        if (!p.customName) p.name = CHEFS[n].name;
-        p.chef = n;
-        if (p.cid) net.send(p.cid, { t: 'welcome', chef: p.chef, name: p.name });
-        break;
+let pedKey = '';
+function renderPedestals() {
+  const wrap = $('#pedestals');
+  const key = JSON.stringify(players.map((p) => [p.chef, p.name, p.ready, p.src, p.connected]));
+  if (key !== pedKey || !wrap.children.length) {
+    pedKey = key;
+    let h = '';
+    for (let i = 0; i < 4; i++) {
+      const p = players[i];
+      if (p) {
+        const ch = CHEFS[p.chef];
+        h += `<div class="ped joined ${p.ready ? 'ready' : ''} ${p.connected ? '' : 'away'}" style="--c:${ch.color}" data-slot="${i}">
+          <div class="tag" style="background:${ch.color}">${esc(p.name)}</div>
+          <button class="ped-x" data-act="kick" data-i="${i}" aria-label="הסרה">${UI.close}</button>
+          <div class="ped-chef">
+            <button class="arrow l" data-act="chefPrev" data-i="${i}" aria-label="שף קודם">${UI.arrowL}</button>
+            ${chefSVG(p.chef, { pose: p.ready ? 'up' : 'wave', shadow: false })}
+            <button class="arrow r" data-act="chefNext" data-i="${i}" aria-label="שף הבא">${UI.arrowR}</button>
+          </div>
+          <div class="ready-badge">${ICONS.check.replace('<svg ', '<svg width="54" height="54" ')}מוכן!</div>
+          <div class="cyl"><div class="body"></div><div class="top"></div></div>
+          ${devChip(p)}
+          <svg class="rm-ring" viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="44"/></svg>
+          <div class="rm-label">יוצאים...</div>
+          ${p.connected ? '' : '<div class="away-tag">מתחבר...</div>'}
+        </div>`;
+      } else {
+        h += `<div class="ped empty" data-act="joinTouch">
+          <div class="join-plus">+</div>
+          <div class="join-txt">לוחצים<br>כדי להצטרף</div>
+          <div class="join-devs">${UI.keyboard}${UI.gamepad}${UI.hand}${UI.phone}</div>
+          <div class="cyl"><div class="body"></div><div class="top"></div></div>
+        </div>`;
       }
     }
-    sfx.pop();
-    refreshPlayers();
-  } else if (players.length < 4) {
-    const np = addPlayer('key' + players.length, c);
-    if (np) np.chef = c;
-    refreshPlayers();
+    wrap.innerHTML = h;
   }
-});
+  const anyReady = players.some((p) => p.ready);
+  const startBtn = $('#scr-select [data-act="toMap"]');
+  startBtn.disabled = !anyReady;
+  startBtn.classList.toggle('disabled', !anyReady);
+}
 
 let readyTimer = null;
 function checkAllReady() {
   clearTimeout(readyTimer);
-  if (players.length && players.every((p) => p.ready)) readyTimer = setTimeout(() => { if (screen === 'select' && players.every((p) => p.ready)) go('map'); }, 900);
+  if (players.length && players.every((p) => p.ready)) readyTimer = setTimeout(() => { if (screen === 'select' && players.length && players.every((p) => p.ready)) go('map'); }, 900);
 }
 
 function renderMap() {
@@ -656,10 +780,12 @@ $('#btn-pause').addEventListener('click', () => setPaused(true));
 function startLevel(i) {
   selLevel = i;
   save.level = i; persist();
-  if (!players.length) addPlayer('key0');
+  if (!players.length) addPlayer('touch');
   gamePlayers = [...players];
   lastSeed = URLP.has('seed') ? Number(URLP.get('seed')) >>> 0 : (Math.random() * 1e9) >>> 0;
   engine = new Engine({ levelIndex: i, players: gamePlayers.length, easy: save.easy, seed: lastSeed });
+  // a device that has been gone a while does not get stations
+  gamePlayers.forEach((p, gi) => { p.benched = false; if (!p.connected && performance.now() - p.awaySince >= AWAY_LIMIT) { p.benched = true; engine.setActive(gi, false); } });
   lastBtnKey = '';
   if (tut) tutEnd(false);
   if (i === 0) tutStart();
@@ -843,16 +969,17 @@ function loop(now) {
   last = now;
   pollPads();
   updateHolds();
+  checkAway();
   if (screen === 'game' && engine) {
     if (countdown > 0) countdown -= dt;
     else if (!paused && !tutFrozen()) engine.update(dt);
     tutUpdate(paused ? 0 : dt);
-    updateActBtn();
     handleEvents();
     renderer.draw(paused ? 0 : dt);
     updateTimer();
   }
   if (screen === 'complete') drawConfetti(dt);
+  updateActBtn();
   syncPhones();
   requestAnimationFrame(loop);
 }

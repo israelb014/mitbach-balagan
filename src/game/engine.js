@@ -94,6 +94,7 @@ export class Engine {
     this.rotateEvery = (this.level.rotateEvery || 6) * (easy ? 1.5 : 1);
     this.lastTick = -1;
     this.queuedPress = new Set();
+    this.active = Array.from({ length: this.P }, () => true); // a player who left owns nothing
     this.buildStations();
   }
 
@@ -121,17 +122,39 @@ export class Engine {
         const p = beltPoint(st.s);
         st.x = p.x; st.y = BELT.top;
       });
-      for (let g = 0; g < this.P; g++) {
-        const a = Math.floor((g * n) / this.P), b = Math.floor(((g + 1) * n) / this.P);
-        for (let i = a; i < b; i++) this.stations[i].owner = g;
+    }
+    this.assignOwners();
+  }
+
+  // Split the stations (belt) or chef positions (carousel) between the players still playing.
+  assignOwners() {
+    const act = this.active.map((on, p) => (on ? p : -1)).filter((p) => p >= 0);
+    const A = Math.max(1, act.length);
+    if (!act.length) act.push(0);
+    if (this.kind === 'belt') {
+      const n = this.stations.length;
+      for (let g = 0; g < A; g++) {
+        const a = Math.floor((g * n) / A), b = Math.floor(((g + 1) * n) / A);
+        for (let i = a; i < b; i++) this.stations[i].owner = act[g];
       }
     } else {
-      this.posOwner = CAROUSEL_POS_SLOTS.map((_, q) => q % this.P);
+      this.posOwner = CAROUSEL_POS_SLOTS.map((_, q) => act[q % A]);
     }
+  }
+
+  // A player leaves (or comes back) in the middle of a level: their stations pass to the others.
+  setActive(p, on) {
+    if (p < 0 || p >= this.P || this.active[p] === !!on) return;
+    this.active[p] = !!on;
+    if (!this.active.some(Boolean)) this.active[p] = true; // somebody must keep cooking
+    this.queuedPress.delete(p);
+    this.assignOwners();
+    this.emit('owners', { player: p, active: this.active[p] });
   }
 
   // Which stations a player can act on right now.
   ownedStations(p) {
+    if (!this.active[p]) return [];
     if (this.kind === 'belt') return this.stations.filter((s) => s.owner === p);
     if (this.rotating) return [];
     const K = this.stations.length;

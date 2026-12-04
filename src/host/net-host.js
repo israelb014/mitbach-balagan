@@ -75,6 +75,7 @@ export class HostNet {
         case 'down': if (cid) this.h.onDown(cid); break;
         case 'up': if (cid) this.h.onUp(cid); break;
         case 'chef': if (cid) this.h.onChef(cid, msg.chef); break;
+        case 'cycle': if (cid) this.h.onCycle && this.h.onCycle(cid, Number(msg.dir) || 1); break;
         case 'name': if (cid) this.h.onName && this.h.onName(cid, msg.name); break;
         case 'leave': if (cid) { this.h.onQuit && this.h.onQuit(cid); } break;
         case 'ping': try { conn.send({ t: 'pong' }); } catch {} break;
