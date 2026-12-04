@@ -811,6 +811,7 @@ function startLevel(i) {
   setMusicMode('game');
   startCountdown();
   broadcastInfo();
+  updateActBtn(); // show the on-screen button right away (not one frame later): a touch player must see it the moment the level opens
 }
 
 function startCountdown() {

@@ -176,6 +176,13 @@ await test('phone-size screen (390x844, touch): the action button is on screen a
   await ctx.close();
 });
 
+await test('the on-screen button is visible in the same tick the level opens (regression: CI race)', async () => {
+  const { ctx, page } = await open({ width: 1920, height: 1080 }, {}, '?seed=9&notut');
+  const shown = await page.evaluate(() => { window.__mb.startLevel(0); const b = document.querySelector('#act-btn'); return !b.classList.contains('hidden') && getComputedStyle(b).display !== 'none'; });
+  assert(shown, 'the button appears only a frame after the level opens');
+  await ctx.close();
+});
+
 await browser.close();
 await srv.close();
 console.log(`\n${results.length - failed} passed, ${failed} failed`);
