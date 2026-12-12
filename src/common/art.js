@@ -313,8 +313,9 @@ export function kitchenBG(kind = 'belt') {
 }
 
 // Level-map points (in the 1920x1080 stage)
+// Every stop sits on open grass of the painted village (map_village.jpg), away from the houses and the river.
 export const MAP_POINTS = [
-  [1580, 800], [1260, 760], [1440, 560], [1110, 480], [790, 600], [470, 520], [720, 300], [400, 230],
+  [1370, 730], [1080, 770], [1290, 510], [990, 440], [740, 630], [470, 560], [720, 330], [1060, 230],
 ];
 
 function house(x, y, roof, wall = '#fff4df', s = 1) {
@@ -331,14 +332,32 @@ function tree(x, y, s = 1) {
   <circle cx="0" cy="-10" r="32" fill="#4fbf6a" ${st(5)}/><circle cx="-10" cy="-20" r="9" fill="#7fd88a"/></g>`;
 }
 
-export function mapBG() {
+// A smooth path through the stops (Catmull-Rom turned into cubic curves), starting off the bottom of the screen.
+function mapPathD() {
   const pts = MAP_POINTS;
-  let d = `M${pts[0][0] + 220},${pts[0][1] + 120} L${pts[0][0]},${pts[0][1]}`;
-  for (let i = 1; i < pts.length; i++) {
-    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
-    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-    d += ` Q${x0 + (x1 - x0) * 0.1},${my + (i % 2 ? 60 : -60)} ${mx},${my} T${x1},${y1}`;
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const t = 0.18;
+    const c1 = [p1[0] + (p2[0] - p0[0]) * t, p1[1] + (p2[1] - p0[1]) * t];
+    const c2 = [p2[0] - (p3[0] - p1[0]) * t, p2[1] - (p3[1] - p1[1]) * t];
+    d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0]},${p2[1]}`;
   }
+  return d;
+}
+
+// Only the path, to lay over the painted village.
+export function mapPathSVG() {
+  const d = mapPathD();
+  return S('0 0 1920 1080', `
+  <path d="${d}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width="66" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 8)"/>
+  <path d="${d}" fill="none" stroke="#7a5233" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="${d}" fill="none" stroke="#f3d9a6" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="${d}" fill="none" stroke="#fff6df" stroke-width="6" stroke-dasharray="18 24" stroke-linecap="round" opacity=".9"/>`, 1920, 1080).replace('<svg ', '<svg class="map-path" ');
+}
+
+export function mapBG() {
+  const d = mapPathD();
   return S('0 0 1920 1080', `
   <defs><radialGradient id="mg" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#2e7d4a" stop-opacity=".25"/></radialGradient></defs>
   <rect width="1920" height="1080" fill="#9be08f"/>

@@ -79,7 +79,7 @@ npm run build    # בנייה לתיקייה dist
 npm run electron # הרצת גרסת המחשב מקומית (אחרי build)
 ```
 
-טכנולוגיות: JavaScript וניל + Vite, Canvas ו-SVG (כל הציורים מצוירים בקוד), Web Audio לכל הצלילים והמוזיקה, PeerJS (WebRTC) לחיבור הטלפונים, Capacitor לאנדרואיד ו-Electron לווינדוס וללינוקס.
+טכנולוגיות: JavaScript וניל + Vite, Canvas עם ציורים מצוירים (PNG/JPG ב-public/art, עם גיבוי SVG שמצויר בקוד), Web Audio לכל הצלילים והמוזיקה, PeerJS (WebRTC) לחיבור הטלפונים, Capacitor לאנדרואיד ו-Electron לווינדוס וללינוקס.
 כל push ל-`main` בונה ב-GitHub Actions את כל ארבע הפלטפורמות, מעלה את האתר לענף `gh-pages`, מעלה את מספר הגרסה ויוצר Release עם קבצי ההתקנה.
 
 </div>

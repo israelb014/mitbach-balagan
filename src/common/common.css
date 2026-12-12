@@ -91,3 +91,36 @@ svg { display: block; }
 @keyframes fadeIn { from { opacity: 0; } }
 @keyframes pop { from { transform: scale(.6); opacity: 0; } }
 @keyframes bob { 50% { transform: translateY(-8px); } }
+
+/* ------------------------------------------------ v1.1 painted look: glossy chunky buttons, soft rounded cards */
+:root {
+  --r-card: 36px;
+  --card: #fff8ec;
+  --card-2: #fbebd2;
+  --wood: #b9773f;
+  --shadow-soft: 0 18px 34px rgba(74, 40, 14, .28);
+}
+.btn {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c), #fff 34%) 0%, var(--c) 52%, color-mix(in srgb, var(--c), #000 12%) 100%);
+  box-shadow: 0 9px 0 var(--ol), var(--shadow-soft), inset 0 -7px 0 rgba(0,0,0,.14), inset 0 3px 0 rgba(255,255,255,.45);
+  overflow: hidden;
+  isolation: isolate;
+}
+.btn::before {
+  content: ''; position: absolute; z-index: -1; left: 9%; right: 9%; top: 6%; height: 36%; border-radius: 999px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.62), rgba(255,255,255,.08));
+}
+.btn.red, .btn.green, .btn.blue { -webkit-text-stroke: .14em var(--ol); paint-order: stroke fill; }
+.btn:active, .btn.pressed { transform: translateY(7px) scale(.96); box-shadow: 0 2px 0 var(--ol), 0 6px 12px rgba(74,40,14,.25), inset 0 -3px 0 rgba(0,0,0,.14); }
+.btn.white { --c: #fffaf2; }
+.icon-btn {
+  background: radial-gradient(circle at 50% 30%, #fff 0 30%, #f6e6cb 100%);
+  box-shadow: 0 7px 0 var(--ol), var(--shadow-soft), inset 0 -5px 0 rgba(0,0,0,.08);
+  position: relative;
+}
+.icon-btn:active { transform: translateY(6px) scale(.95); box-shadow: 0 1px 0 var(--ol), 0 5px 10px rgba(74,40,14,.25); }
+.upd-card { border-radius: var(--r-card); background: linear-gradient(180deg, #fffdf6, var(--card-2)); box-shadow: 0 12px 0 var(--ol), var(--shadow-soft); }
+.upd-btn { background: linear-gradient(180deg, color-mix(in srgb, var(--mint), #fff 30%), var(--mint)); }
+.upd-btn.no { background: linear-gradient(180deg, #fff, #f3e4c9); }
+.upd-toast { background: linear-gradient(180deg, #fffdf6, var(--card-2)); box-shadow: 0 7px 0 var(--ol), var(--shadow-soft); }
+img.art { display: block; -webkit-user-drag: none; user-select: none; }

@@ -99,3 +99,46 @@ body.ctrl {
   .pad-hint { font-size: 17px; }
   .chip { font-size: 15px; padding: 4px 12px; }
 }
+
+/* ------------------------------------------------ v1.1 painted look */
+body.ctrl { background: #f6e2bf; }
+.view::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 36%, rgba(255,250,236,.92) 0, rgba(255,244,222,.55) 42%, rgba(214,150,84,.35) 100%),
+    repeating-linear-gradient(90deg, rgba(185,119,63,.07) 0 60px, rgba(255,255,255,.05) 60px 120px), #f6e2bf;
+}
+.mini-logo span { text-shadow: 0 6px 0 var(--ol), 0 12px 20px rgba(74,40,14,.3); }
+.field input { border-radius: 22px; background: linear-gradient(180deg, #fff, #fff6e6); box-shadow: 0 5px 0 var(--ol), inset 0 4px 6px rgba(0,0,0,.06); }
+.chef-pick { gap: 16px 18px; }
+.pick {
+  aspect-ratio: auto; border-radius: 28px; padding: 8px 6px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: radial-gradient(circle at 50% 38%, #fffaf0 0 42%, color-mix(in srgb, var(--c), #fff 45%) 70%, color-mix(in srgb, var(--c), #fff 20%) 100%);
+  border: 5px solid var(--ol); box-shadow: 0 6px 0 var(--ol), 0 12px 20px rgba(74,40,14,.22);
+}
+.pick img.face, .pick svg { width: 78%; height: auto; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 4px 0 rgba(59,36,22,.3)); }
+.pick b { font-size: 20px; font-weight: 900; color: #fff; -webkit-text-stroke: 5px var(--ol); paint-order: stroke fill; line-height: 1.1; }
+.pick.sel { transform: scale(1.07) translateY(-3px); }
+.pick.sel::after { inset: -11px; border-radius: 34px; border: 6px solid var(--c); box-shadow: 0 0 0 4px #fff; animation: pickGlow 1.4s ease-in-out infinite; }
+@keyframes pickGlow { 50% { box-shadow: 0 0 0 4px #fff, 0 0 22px 6px color-mix(in srgb, var(--c), transparent 40%); } }
+.pick:active { transform: translateY(4px) scale(.97); }
+.who { background: linear-gradient(180deg, #fffdf6, #fbebd2); box-shadow: 0 6px 0 var(--ol), 0 12px 20px rgba(74,40,14,.22); border-color: var(--ol); }
+.who-face { width: 66px; height: 66px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #fffaf0 0 45%, color-mix(in srgb, var(--chef), #fff 50%) 100%); border: 4px solid var(--ol); display: grid; place-items: center; overflow: visible; }
+.who-face img.face { width: 108%; height: 108%; object-fit: contain; margin-top: -14%; }
+/* the big glossy button with the chef's colour around it */
+.big-btn {
+  border: 10px solid var(--ol);
+  background: radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--chef), #fff 45%) 0%, var(--chef) 50%, var(--chef-dark) 100%);
+  box-shadow: 0 0 0 14px color-mix(in srgb, var(--chef), #fff 55%), 0 0 0 20px var(--ol), 0 30px 0 var(--ol), 0 40px 50px rgba(74,40,14,.35), inset 0 -24px 0 rgba(0,0,0,.18), inset 0 10px 0 rgba(255,255,255,.35);
+  isolation: isolate;
+}
+.big-btn::before { content: ''; position: absolute; left: 17%; right: 17%; top: 6%; height: 30%; border-radius: 50%; background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,0)); pointer-events: none; z-index: -1; }
+.big-btn.down { transform: translateY(14px) scale(.96, .92); box-shadow: 0 0 0 14px color-mix(in srgb, var(--chef), #fff 55%), 0 0 0 20px var(--ol), 0 12px 0 var(--ol), 0 16px 24px rgba(74,40,14,.3), inset 0 -10px 0 rgba(0,0,0,.18), inset 0 10px 0 rgba(255,255,255,.35); }
+.big-btn:not(.idle) .bb-ring { inset: -40px; border-width: 9px; }
+.chip { background: linear-gradient(180deg, #fffdf6, #f3e4c9); }
+.cyc { background: radial-gradient(circle at 50% 30%, #fff 0 30%, #f6e6cb 100%); }
+@media (orientation: landscape) and (max-height: 620px) {
+  .big-btn, .pad-wrap.arrows .big-btn { box-shadow: 0 0 0 10px color-mix(in srgb, var(--chef), #fff 55%), 0 0 0 15px var(--ol), 0 20px 0 var(--ol), inset 0 -16px 0 rgba(0,0,0,.16), inset 0 10px 0 rgba(255,255,255,.3); }
+  .who-face { width: 50px; height: 50px; }
+}
+.chef-pick { width: min(100%, 300px); margin-top: 6px; }
+.pick img.face, .pick svg { width: 68%; }

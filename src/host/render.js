@@ -3,7 +3,14 @@ import { BELT, CAROUSEL, CAROUSEL_POS_SLOTS, beltPoint, carouselPoint, slotAngle
 import { CHEFS, WORK, RECIPES, ACTIONS, STATION_NAMES } from '../game/data.js';
 import { FUR, EYES, SHOULDERS, OL } from '../common/chefs.js';
 import { itemSpriteKey, PART_SPRITE, kitchenBG } from '../common/art.js';
-import { sprites, rasterBG } from './sprites.js';
+import { sprites, rasterBG, paintedBG, chefArt, STATION_SURFACE } from './sprites.js';
+
+// Which part of each painted kitchen (1344x756 picture pixels) fills the 16:9 screen.
+// Belt: the wall/floor line lands just above the counters' feet. Carousel: the round rug sits centred under the carousel.
+export const KITCHEN_VIEW = {
+  belt: { name: 'kitchen_belt', x: 0, y: 186, w: 1344 },
+  carousel: { name: 'kitchen_carousel', x: 124, y: 271, w: 1097 },
+};
 
 const TAU = Math.PI * 2;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -43,7 +50,8 @@ export class Renderer {
     this.canvas.width = Math.round(WORLD_W * this.pixelScale);
     this.canvas.height = Math.round(WORLD_H * this.pixelScale);
     const w = this.canvas.width, h = this.canvas.height;
-    const [a, b] = await Promise.all([rasterBG(kitchenBG('belt'), w, h), rasterBG(kitchenBG('carousel'), w, h)]);
+    const bg = (kind) => paintedBG(KITCHEN_VIEW[kind].name, w, h, KITCHEN_VIEW[kind]).catch(() => rasterBG(kitchenBG(kind), w, h));
+    const [a, b] = await Promise.all([bg('belt'), bg('carousel')]);
     this.bg = { belt: a, carousel: b };
   }
 
@@ -53,6 +61,8 @@ export class Renderer {
     this.particles = [];
     this.flyers = [];
     this.chefAnim = players.map(() => ({ act: null, actT: 1, cheer: 0, blink: 2 + Math.random() * 3, beam: null, phase: Math.random() * 6 }));
+    this.helpers = new Map(); // order id -> players who worked on it (they cheer when it is served)
+    this.squash = new Map(); // item id -> time of its last pickup / drop
     this.chefGoal = players.map(() => null);
     this.chefHop = players.map(() => null);
     this.chefCur = players.map((_, p) => this.homeSpot(p));
@@ -72,12 +82,18 @@ export class Renderer {
     if (this.e.kind === 'belt') {
       const bottom = BELT.top - 46;
       const top = bottom - 230 * sc;
-      return { x: st.x, bottom, top, sc, itemY: top + 104 * sc };
+      return { x: st.x, bottom, top, sc, itemY: top + this.surface(st) * sc };
     }
     const p = this.e.stationPos(st);
     const bottom = p.y + 52;
     const top = bottom - 230 * sc;
-    return { x: p.x, bottom, top, sc, itemY: top + 104 * sc };
+    return { x: p.x, bottom, top, sc, itemY: top + this.surface(st) * sc };
+  }
+
+  // where an item rests on a station picture (y inside its 240x230 box): on the work surface
+  surface(st) {
+    const y = STATION_SURFACE[st.type];
+    return y == null ? 104 : y - 16;
   }
 
   // Where a chef stands when nothing is waiting for them.
@@ -156,6 +172,7 @@ export class Renderer {
     const an = st ? this.stationAnchor(st) : null;
     switch (ev.type) {
       case 'press': {
+        if (st && st.item && st.item.orderId != null) this.helped(st.item.orderId, ev.player);
         const ca = this.chefAnim[ev.player];
         if (ca) {
           ca.act = ev.action; ca.actT = 0;
@@ -178,14 +195,28 @@ export class Renderer {
         this.particles.push({ x: an.x, y: an.itemY, life: 0.4, t: 0, shape: 'ring', size: 30, color: '#fff' });
         break;
       }
+      case 'assembled':
+        if (ev.order) this.helped(ev.order.id, ev.player);
+        break;
+      case 'dock': case 'spawn':
+        if (ev.item) this.squash.set(ev.item.id, this.time);
+        break;
+      case 'stepDone':
+        if (ev.item) this.squash.set(ev.item.id, this.time);
+        break;
       case 'served': {
         const key = ev.recipe === 'pizza' ? 'dish_pizza' : 'dish_' + ev.recipe;
-        this.flyers.push({ key, x0: an.x, y0: an.itemY, x1: 1720, y1: 70, t: 0, dur: 0.9 });
+        this.flyers.push({ key, x0: an.x, y0: an.itemY, x1: 1720, y1: 70, t: 0, dur: 0.9, sparkle: true });
+        this.sparkles(an.x, an.itemY, 14, 110);
         for (let i = 0; i < 26; i++) {
           const a = Math.random() * TAU, sp = 200 + Math.random() * 500;
           this.particles.push({ x: an.x, y: an.itemY, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 200, g: 700, life: 1.1, t: 0, size: 10 + Math.random() * 10, color: ['#ffd23f', '#e8483b', '#3dbb7b', '#3c94dd'][i % 4], shape: 'star', rot: 0, vr: 6 });
         }
-        Object.values(this.chefAnim).forEach((c) => (c.cheer = Math.max(c.cheer, 0.9)));
+        // the chefs who helped with this dish cheer (and whoever served it)
+        const who = new Set(ev.order ? this.helpers.get(ev.order.id) || [] : []);
+        if (ev.player != null) who.add(ev.player);
+        who.forEach((p) => { const c = this.chefAnim[p]; if (c) c.cheer = Math.max(c.cheer, 1.1); });
+        if (ev.order) this.helpers.delete(ev.order.id);
         break;
       }
       case 'burnt': {
@@ -208,6 +239,21 @@ export class Renderer {
       case 'rotateStart':
         this.shake = 0.25;
         break;
+    }
+  }
+
+  helped(orderId, p) {
+    if (p == null) return;
+    let set = this.helpers.get(orderId);
+    if (!set) this.helpers.set(orderId, (set = new Set()));
+    set.add(p);
+  }
+
+  // twinkling four-point sparkles
+  sparkles(x, y, n, spread) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, d = Math.random() * spread;
+      this.particles.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.7 - 20, vx: Math.cos(a) * 40, vy: -40 - Math.random() * 60, g: 0, life: 0.6 + Math.random() * 0.6, t: 0, size: 10 + Math.random() * 14, color: i % 3 ? '#fff6c8' : '#ffd23f', shape: 'sparkle', rot: Math.random(), vr: 2 });
     }
   }
 
@@ -544,7 +590,7 @@ export class Renderer {
       } else {
         ctx.save();
         ctx.globalAlpha = 0.6 + 0.3 * Math.sin(this.time * 10);
-        roundRect(ctx, a.x - 66 * a.sc, a.top + 166 * a.sc, 132 * a.sc, 36 * a.sc, 8 * a.sc);
+        roundRect(ctx, a.x - 64 * a.sc, a.top + 140 * a.sc, 128 * a.sc, 50 * a.sc, 10 * a.sc);
         ctx.fillStyle = '#ff9a3d'; ctx.fill();
         ctx.restore();
       }
@@ -556,7 +602,7 @@ export class Renderer {
       y -= (1 - pop) * 40;
       if (st.action === 'cut' && st.work > 0) s *= 1 - 0.08 * st.pulse;
       if (st.action === 'bake' && st.phase === 'heat') {
-        this.drawItem(it, a.x, a.top + 184 * a.sc, 0.55 * a.sc);
+        this.drawItem(it, a.x, a.top + 160 * a.sc, 0.55 * a.sc);
       } else {
         const wob = st.phase === 'heat' ? Math.sin(this.time * 14) * 2 : 0;
         this.drawItem(it, a.x + wob, y, s);
@@ -599,15 +645,23 @@ export class Renderer {
     const key = itemSpriteKey(it);
     const ctx = this.ctx;
     if (alpha !== 1) { ctx.save(); ctx.globalAlpha = alpha; }
-    this.drawSprite(key, x, y, s);
+    // a small squash when it is picked up or put down
+    let qx = 1, qy = 1;
+    const t0 = this.squash && this.squash.get(it.id);
+    if (t0 != null) {
+      const k = (this.time - t0) / 0.32;
+      if (k >= 1 || k < 0) this.squash.delete(it.id);
+      else { const q = Math.sin(k * Math.PI * 2.2) * (1 - k) * 0.2; qx = 1 + q; qy = 1 - q; }
+    }
+    this.drawSprite(key, x, y + (1 - qy) * 30 * s, s, 'center', qx, qy);
     if (alpha !== 1) ctx.restore();
   }
 
-  drawSprite(key, x, y, s = 1, anchor = 'center') {
+  drawSprite(key, x, y, s = 1, anchor = 'center', qx = 1, qy = 1) {
     const img = sprites[key];
     if (!img) return;
     const w = img.width / 2, h = img.height / 2;
-    const sx = s, syy = s;
+    const sx = s * qx, syy = s * qy;
     if (anchor === 'bottom') this.ctx.drawImage(img, x - (w * sx) / 2, y - h * syy, w * sx, h * syy);
     else this.ctx.drawImage(img, x - (w * sx) / 2, y - (h * syy) / 2, w * sx, h * syy);
   }
@@ -648,39 +702,13 @@ export class Renderer {
     if (this.e && this.e.finished) jump = Math.abs(Math.sin(t * 7)) * 30;
     const dim = pl.connected === false;
 
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(sc, sc);
-    // shadow + player ring
-    ctx.beginPath(); ctx.ellipse(0, 0, 70, 16, 0, 0, TAU);
-    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fill();
-    ctx.translate(-110, -252 - jump);
-    if (dim) ctx.globalAlpha = 0.45;
-    // body with squash around the feet
-    ctx.save();
-    ctx.translate(110, 252); ctx.scale(squashX, squashY); ctx.translate(-110, -252);
-    ctx.drawImage(sprites['body' + id], 0, 0, 220, 262);
-    // head
-    const headDy = (1 - squashY) * 150 + Math.sin(t * 3.2 + 1) * 1.5;
-    ctx.save();
-    ctx.translate(0, headDy * 0.6);
-    const tilt = acting ? Math.sin(at * Math.PI * 2) * 0.05 : Math.sin(t * 1.3) * 0.025;
-    ctx.translate(110, 150); ctx.rotate(tilt); ctx.translate(-110, -150);
-    ctx.drawImage(sprites['head' + id], 0, 0, 220, 262);
-    if (ca.blink < 0) {
-      for (const [ex, ey] of EYES[CHEFS[id].kind]) {
-        const frog = CHEFS[id].kind === 'frog';
-        ctx.beginPath(); ctx.ellipse(ex, ey, frog ? 15 : 9, frog ? 15 : 11, 0, 0, TAU); ctx.fillStyle = f.fur; ctx.fill();
-        ctx.beginPath(); ctx.moveTo(ex - 8, ey + 1); ctx.quadraticCurveTo(ex, ey + 6, ex + 8, ey + 1); ctx.lineWidth = 4; ctx.strokeStyle = OL; ctx.lineCap = 'round'; ctx.stroke();
-      }
+    const art = chefArt[id];
+    let headTop = 272; // height of the name tag above the feet
+    if (art && art.idle) {
+      headTop = this.drawPaintedChef(ctx, p, art, x, y, sc, jump, t, dim, at, acting, ca);
+    } else {
+      this.drawVectorChef(ctx, id, f, ca, x, y, sc, jump, t, at, acting, squashX, squashY, dim);
     }
-    ctx.restore();
-    // arms
-    const pose = this.armPose(ca, t);
-    this.drawArm(0, pose[0], f, null);
-    this.drawArm(1, pose[1], f, acting ? ca.act : null);
-    ctx.restore();
-    ctx.restore();
 
     // magic beam to a station that isn't right in front of the chef
     if (ca.beam) {
@@ -701,7 +729,7 @@ export class Renderer {
     ctx.font = '800 26px Rubik, sans-serif';
     const name = pl.name || CHEFS[id].name;
     const tw = ctx.measureText(name).width + 28;
-    const ty = y - 272 * sc - jump * sc - 10;
+    const ty = y - headTop * sc - jump * sc - 10;
     roundRect(ctx, x - tw / 2, ty - 20, tw, 38, 19);
     ctx.fillStyle = CHEFS[id].color; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = OL; ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl';
@@ -710,6 +738,89 @@ export class Renderer {
       ctx.fillStyle = OL; ctx.font = '700 20px Rubik, sans-serif';
       ctx.fillText('מתחבר...', x, ty + 40);
     }
+    ctx.restore();
+  }
+
+  // The painted chef: idle (breathing + sway), work for a moment after each press (with a squash),
+  // cheer when a dish they helped with is served and when the level is done. Returns the height for the name tag.
+  drawPaintedChef(ctx, p, art, x, y, sc, jump, t, dim, at, acting, ca) {
+    const e = this.e;
+    const cheering = (e && e.finished) || ca.cheer > 0;
+    const working = !cheering && acting && ca.act && ca.act !== 'shrug';
+    const pose = cheering && art.cheer ? 'cheer' : working && art.work ? 'work' : 'idle';
+    const s01 = acting ? Math.sin(Math.PI * at) : 0;
+    // breathing + a slow sway; a quick squash on every press
+    let qy = 1 + 0.018 * Math.sin(t * 2.6);
+    let qx = 1 - 0.012 * Math.sin(t * 2.6);
+    if (acting) { qy -= 0.12 * s01; qx += 0.08 * s01; }
+    let rot = Math.sin(t * 1.3) * 0.035;
+    if (ca.act === 'shrug' && acting) rot += Math.sin(at * Math.PI * 4) * 0.08;
+    if (cheering) rot = Math.sin(t * 8) * 0.06;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sc, sc);
+    ctx.beginPath(); ctx.ellipse(0, 0, 62, 14, 0, 0, TAU);
+    ctx.fillStyle = 'rgba(40,20,10,.22)'; ctx.fill();
+    if (dim) ctx.globalAlpha = 0.45;
+    ctx.translate(0, -jump);
+    ctx.rotate(rot);
+    ctx.scale(qx, qy);
+    const idle = art.idle;
+    if (pose === 'work') {
+      const w = art.work;
+      const kind = CHEFS[this.players[p].chef].kind;
+      if (kind === 'chick') {
+        // the chick's work picture is a whole body: stand it on the feet
+        ctx.drawImage(w.img, -w.w / 2, -w.h, w.w, w.h);
+      } else {
+        // leaning over the counter: the head stays where it was, the legs come from the idle picture
+        const lean = 10 * s01;
+        const legTop = w.h - 6;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(-idle.w / 2 - 4, -idle.h + legTop, idle.w + 8, idle.h - legTop + 2); ctx.clip();
+        ctx.drawImage(idle.img, -idle.w / 2, -idle.h, idle.w, idle.h);
+        ctx.restore();
+        ctx.drawImage(w.img, -w.w / 2, -idle.h + lean, w.w, w.h);
+      }
+    } else {
+      const im = art[pose] || idle;
+      ctx.drawImage(im.img, -im.w / 2, -im.h, im.w, im.h);
+    }
+    ctx.restore();
+    return idle.h + 18;
+  }
+
+  // The old code-drawn chef (only used if the pictures could not be loaded).
+  drawVectorChef(ctx, id, f, ca, x, y, sc, jump, t, at, acting, squashX, squashY, dim) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sc, sc);
+    ctx.beginPath(); ctx.ellipse(0, 0, 70, 16, 0, 0, TAU);
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fill();
+    ctx.translate(-110, -252 - jump);
+    if (dim) ctx.globalAlpha = 0.45;
+    ctx.save();
+    ctx.translate(110, 252); ctx.scale(squashX, squashY); ctx.translate(-110, -252);
+    ctx.drawImage(sprites['body' + id], 0, 0, 220, 262);
+    const headDy = (1 - squashY) * 150 + Math.sin(t * 3.2 + 1) * 1.5;
+    ctx.save();
+    ctx.translate(0, headDy * 0.6);
+    const tilt = acting ? Math.sin(at * Math.PI * 2) * 0.05 : Math.sin(t * 1.3) * 0.025;
+    ctx.translate(110, 150); ctx.rotate(tilt); ctx.translate(-110, -150);
+    ctx.drawImage(sprites['head' + id], 0, 0, 220, 262);
+    if (ca.blink < 0) {
+      for (const [ex, ey] of EYES[CHEFS[id].kind]) {
+        const frog = CHEFS[id].kind === 'frog';
+        ctx.beginPath(); ctx.ellipse(ex, ey, frog ? 15 : 9, frog ? 15 : 11, 0, 0, TAU); ctx.fillStyle = f.fur; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(ex - 8, ey + 1); ctx.quadraticCurveTo(ex, ey + 6, ex + 8, ey + 1); ctx.lineWidth = 4; ctx.strokeStyle = OL; ctx.lineCap = 'round'; ctx.stroke();
+      }
+    }
+    ctx.restore();
+    const pose = this.armPose(ca, t);
+    this.drawArm(0, pose[0], f, null);
+    this.drawArm(1, pose[1], f, acting ? ca.act : null);
+    ctx.restore();
     ctx.restore();
   }
 
@@ -834,7 +945,15 @@ export class Renderer {
         cy = sp.y - 210 * sp.sc;
         tail = { x: sp.x + side * 60 * sp.sc, y: sp.y - 170 * sp.sc };
       }
+      const cxFree = cx;
       cx = Math.max(m.w / 2 + 12, Math.min(WORLD_W - m.w / 2 - 12, cx));
+      if (e.kind !== 'belt' && Math.abs(cx - cxFree) > 20) {
+        // pushed back by the screen edge: lift it above the chef's name tag so it never covers it
+        const sp = this.chefSpot(p);
+        const art = chefArt[pl.chef];
+        const tagTop = sp.y - ((art && art.idle ? art.idle.h + 18 : 272) * sp.sc) - 32;
+        cy = Math.min(cy, tagTop - h / 2 - 14);
+      }
       cy = Math.max(250, cy);
       this.drawn.bubbles.push({ color: col, word: act.word, hint, x: Math.round(cx), y: Math.round(cy) });
       const bob = Math.sin(this.time * 6 + p) * 5;
@@ -943,6 +1062,18 @@ export class Renderer {
           starPath(ctx, p.size);
           ctx.fillStyle = p.color; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = OL; ctx.stroke();
           break;
+        case 'sparkle': {
+          const tw = Math.sin(k * Math.PI);
+          ctx.rotate(p.rot);
+          ctx.scale(tw, tw);
+          ctx.beginPath();
+          const r = p.size, r2 = p.size * 0.22;
+          for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; const rr = i % 2 ? r2 : r; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+          ctx.closePath();
+          ctx.shadowColor = '#fff2a0'; ctx.shadowBlur = 12;
+          ctx.fillStyle = p.color; ctx.fill();
+          break;
+        }
         case 'bubble':
           ctx.beginPath(); ctx.arc(0, 0, p.size * (0.6 + k * 0.6), 0, TAU);
           ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#7fb6d9'; ctx.stroke();
@@ -972,6 +1103,8 @@ export class Renderer {
       const k = easeInOut(f.t);
       const x = lerp(f.x0, f.x1, k), y = lerp(f.y0, f.y1, k) - Math.sin(Math.PI * k) * 220;
       this.drawSprite(f.key, x, y, 1.2 - 0.6 * k);
+      if (f.sparkle && Math.random() < 0.5) this.sparkles(x, y, 1, 30);
+      if (f.sparkle && f.t + dt / f.dur >= 1) this.sparkles(f.x1, f.y1 + 40, 10, 60);
     }
   }
 }

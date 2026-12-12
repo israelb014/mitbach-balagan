@@ -16,8 +16,8 @@ permissions:
   pages: write
 
 env:
-  # Patch version auto-increments on every run (1.0.<run number>)
-  VERSION: 1.0.${{ github.run_number }}
+  # MAJOR.MINOR follow package.json; patch auto-increments on every run (1.1.<run number>)
+  VERSION: 1.1.${{ github.run_number }}
   # Hobby project: the release keystore is committed (android/app/release.keystore)
   KEYSTORE_PASSWORD: mitbach-balagan-2026
   KEY_PASSWORD: mitbach-balagan-2026
@@ -201,6 +201,10 @@ jobs:
           make_latest: true
           body: |
             ## מטבח בלגן – גרסה ${{ env.VERSION }}
+            ### מה חדש
+            - שדרוג גרפיקה: שפים, אוכל, תחנות ורקעים חדשים
+            - מסכים בעיצוב חדש: לובי, מפה, תוצאות, הגדרות, שלט בטלפון ודף ההורדה
+            ### הורדה
             - משחק בדפדפן: https://israelb014.github.io/mitbach-balagan/
             - אנדרואיד: `mitbach-balagan.apk`
             - ווינדוס: `mitbach-balagan-setup.exe`

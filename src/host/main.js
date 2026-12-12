@@ -5,7 +5,8 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Engine, starsFor } from '../game/engine.js';
 import { LEVELS, CHEFS, ACTIONS, RECIPES } from '../game/data.js';
 import { chefSVG, chefFaceSVG } from '../common/chefs.js';
-import { FOOD, UI, ICONS, STATIONS, ORDER_SPRITE, PART_SPRITE, mapBG, MAP_POINTS, svgURL } from '../common/art.js';
+import { FOOD, UI, ICONS, STATIONS, ORDER_SPRITE, PART_SPRITE, mapBG, mapPathSVG, MAP_POINTS, svgURL } from '../common/art.js';
+import { artURL, artImg, faceURL, chefURL, foodURL } from '../common/artimg.js';
 import { initAudio, sfx, setSound, setMusic, startMusic, setMusicMode } from '../common/audio.js';
 import { controllerURL, isNativeShell } from '../common/net.js';
 import { initUpdater, APP_VERSION, showModal as showUpdatePrompt } from '../common/updater.js';
@@ -52,7 +53,10 @@ $('.ic-sound').innerHTML = UI.sound;
 $('.ic-music').innerHTML = UI.music;
 $('.sp-star').innerHTML = UI.star();
 $('#version').textContent = 'v' + APP_VERSION;
-$('#map-bg').innerHTML = `<img alt="" src="${svgURL(mapBG())}">`;
+// painted kitchens behind the menus (absolute URLs so they resolve the same in every build and app shell)
+$$('.paint-bg[data-bg]').forEach((n) => (n.style.backgroundImage = `url("${new URL(artURL('backgrounds/' + n.dataset.bg + '.jpg'), location.href).href}")`));
+// the painted village, with the path between the level stops drawn in code on top
+$('#map-bg').innerHTML = `${artImg(artURL('backgrounds/map_village.jpg'), mapBG(), 'map-pic')}${mapPathSVG()}`;
 $('#local-hint').innerHTML = `
   <b class="lh-lead">מצטרפים:</b>
   <span>${UI.phone} סורקים עם הטלפון</span>
@@ -710,9 +714,9 @@ function tutStart() {
 function tutShow(step) {
   tut.step = step; tut.t = 0;
   const el = $('#tut');
-  const tomato = `<img alt="" src="${svgURL(FOOD.tomato)}">`;
+  const tomato = artImg(foodURL('tomato'), FOOD.tomato);
   const arrow = `<svg class="tut-arrow" viewBox="0 0 100 60"><path d="M92,30 H22 M40,10 L18,30 L40,50" fill="none" stroke="#3b2416" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const board = `<img alt="" src="${svgURL(STATIONS.board)}">`;
+  const board = artImg(artURL('sprites/st_board.png'), STATIONS.board);
   // the player the tutorial talks to: whoever has something waiting (any player, not only the host)
   const p = (tut.who != null && gamePlayers[tut.who]) || hostPlayer();
   const col = p ? CHEFS[p.chef].color : '#e8483b';
@@ -845,9 +849,9 @@ function renderSlots() {
   for (let i = 0; i < 4; i++) {
     const p = players[i];
     if (p) {
-      h += `<div class="slot on ${p.connected ? '' : 'away'}"><div class="ring">${chefFaceSVG(p.chef)}</div><div class="nm">${esc(p.name)}</div><div class="src">${devIcon(p.src)}</div><button class="kick" data-act="kick" data-i="${i}" aria-label="הסרה">${UI.close}</button></div>`;
+      h += `<div class="slot on ${p.connected ? '' : 'away'}" style="--c:${CHEFS[p.chef].light}"><div class="ring">${artImg(faceURL(p.chef), chefFaceSVG(p.chef), 'face')}</div><div class="nm">${esc(p.name)}</div><div class="src">${devIcon(p.src)}</div><button class="kick" data-act="kick" data-i="${i}" aria-label="הסרה">${UI.close}</button></div>`;
     } else {
-      h += `<div class="slot empty"><div class="ring"><div class="silhouette">${chefFaceSVG(i, { bg: false })}</div></div><div class="nm"></div></div>`;
+      h += `<div class="slot empty"><div class="ring"><div class="silhouette">${artImg(faceURL(i), chefFaceSVG(i, { bg: false }), 'face')}</div></div><div class="nm"></div></div>`;
     }
   }
   wrap.innerHTML = h;
@@ -876,7 +880,7 @@ function renderPedestals() {
           <button class="ped-x" data-act="kick" data-i="${i}" aria-label="הסרה">${UI.close}</button>
           <div class="ped-chef">
             <button class="arrow l" data-act="chefPrev" data-i="${i}" aria-label="שף קודם">${UI.arrowL}</button>
-            ${chefSVG(p.chef, { pose: p.ready ? 'up' : 'wave', shadow: false })}
+            ${artImg(chefURL(p.chef, p.ready ? 'cheer' : 'idle'), chefSVG(p.chef, { pose: p.ready ? 'up' : 'wave', shadow: false }), 'chef')}
             <button class="arrow r" data-act="chefNext" data-i="${i}" aria-label="שף הבא">${UI.arrowR}</button>
           </div>
           <div class="ready-badge">${ICONS.check.replace('<svg ', '<svg width="54" height="54" ')}מוכן!</div>
@@ -924,7 +928,7 @@ function renderMap() {
   });
   const lead = players[0] ? players[0].chef : 0;
   const [cx, cy] = MAP_POINTS[selLevel];
-  h += `<div class="map-chef" style="left:${cx}px;top:${cy}px">${chefSVG(lead, { pose: 'wave' })}</div>`;
+  h += `<div class="map-chef" style="left:${cx}px;top:${cy}px">${artImg(chefURL(lead, 'cheer'), chefSVG(lead, { pose: 'wave' }), 'chef')}</div>`;
   wrap.innerHTML = h;
   $('#map-hint').innerHTML = tvMode ? 'חיצים – לבחור שלב · OK – מתחילים' : `לחיצה – לבחור שלב · לחיצה ארוכה – מתחילים`;
   if (screen === 'map' && (!focus.key || focus.key.startsWith('DIV:'))) focus.set($('#map-bubbles .bubble.sel'));
@@ -1047,8 +1051,8 @@ function renderOrders() {
     if (!el) {
       el = document.createElement('div');
       el.className = 'order';
-      const parts = RECIPES[o.recipe].ingredients.map((g) => `<span data-type="${g.type}"><img alt="" src="${svgURL(FOOD[PART_SPRITE[g.type]])}"></span>`).join('');
-      el.innerHTML = `<img class="dish" alt="" src="${svgURL(FOOD[ORDER_SPRITE[o.recipe]])}"><div class="parts">${parts}</div>`;
+      const parts = RECIPES[o.recipe].ingredients.map((g) => `<span data-type="${g.type}">${artImg(foodURL(PART_SPRITE[g.type]), FOOD[PART_SPRITE[g.type]])}</span>`).join('');
+      el.innerHTML = `${artImg(foodURL(ORDER_SPRITE[o.recipe]), FOOD[ORDER_SPRITE[o.recipe]], 'dish')}<div class="parts">${parts}</div>`;
       wrap.appendChild(el);
       orderEls.set(o.id, el);
     }
@@ -1143,7 +1147,7 @@ function showComplete() {
       else s.classList.add('off');
     }, 500 + k * 550);
   });
-  $('#celebrate').innerHTML = (gamePlayers.length ? gamePlayers : players).map((p) => chefSVG(p.chef, { pose: 'up' })).join('');
+  $('#celebrate').innerHTML = (gamePlayers.length ? gamePlayers : players).map((p, i) => `<div class="cel-chef" style="--i:${i};--c:${CHEFS[p.chef].color}">${artImg(chefURL(p.chef, 'cheer'), chefSVG(p.chef, { pose: 'up' }), 'chef')}<b>${esc(p.name || CHEFS[p.chef].name)}</b></div>`).join('');
   $('#served-line').innerHTML = `<div>הגשתם ${r.served} מנות</div>`;
   // keyboard / gamepad / phone players choose with short + long presses: say so (touch just taps the buttons)
   $('#complete-hint').classList.toggle('hidden', !gamePlayers.some((p) => p.src !== 'touch' && p.src !== 'remote')); // the remote uses the highlight + OK

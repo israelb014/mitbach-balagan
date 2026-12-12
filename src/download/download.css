@@ -121,3 +121,29 @@ body.dl {
 .tv-steps li { counter-increment: s; position: relative; padding: 10px 58px 10px 12px; background: #fdf3e1; border: 3px solid var(--ol); border-radius: 18px; font-size: 19px; font-weight: 700; line-height: 1.45; }
 .tv-steps li::before { content: counter(s); position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; background: #3c94dd; color: #fff; border: 3px solid var(--ol); display: grid; place-items: center; font-weight: 900; font-size: 20px; }
 .tv-steps code { display: inline-block; margin-top: 4px; background: #fff; border: 3px solid var(--ol); border-radius: 10px; padding: 2px 10px; font-size: 18px; font-weight: 800; word-break: break-all; }
+
+/* ------------------------------------------------ v1.1 painted look */
+body.dl { background: #f3dcb6; }
+.bg-glow {
+  background:
+    radial-gradient(ellipse 90% 60% at 50% 10%, rgba(255,250,236,.92), rgba(255,246,228,.55) 60%, rgba(255,240,215,.72)),
+    var(--paint, none) center top / cover no-repeat, #f3dcb6;
+}
+.chefs { max-width: 560px; align-items: flex-end; margin-bottom: 0; }
+.chef-wrap { display: flex; justify-content: center; align-items: flex-end; height: clamp(110px, 26vw, 170px); }
+.chef-wrap img.chef { height: 100%; width: auto; transform-origin: 50% 100%; filter: drop-shadow(0 8px 6px rgba(74,40,14,.3)); }
+.chef-wrap:nth-child(odd) img.chef { animation: hop 1.2s calc(var(--d) * 3) ease-in-out infinite; }
+.chef-wrap:nth-child(even) img.chef { animation: sway 2.4s ease-in-out infinite; }
+@keyframes sway { 50% { transform: rotate(-3deg) scale(1.02, .98); } }
+.logo span { text-shadow: 0 .09em 0 var(--ol), 0 .18em .2em rgba(74,40,14,.3); }
+.card, .how, .qr-card, .tv-card {
+  background: linear-gradient(180deg, #fffdf6 0%, #fff8ec 55%, #fbebd2 100%);
+  border-radius: 36px; box-shadow: 0 9px 0 var(--ol), 0 18px 34px rgba(74,40,14,.25), inset 0 4px 0 #fff;
+}
+.card::before { border-radius: 30px 30px 0 0; background: linear-gradient(180deg, color-mix(in srgb, var(--c), #fff 30%), var(--c)); }
+.card.rec { box-shadow: 0 9px 0 var(--ol), 0 0 0 8px color-mix(in srgb, var(--c), #fff 55%), 0 24px 44px rgba(74,40,14,.3); }
+.pf-icon, .how .mini { background: radial-gradient(circle at 50% 30%, #fff 0 25%, color-mix(in srgb, var(--c), #fff 70%) 100%); }
+.btn.dl-btn { -webkit-text-stroke: 5px var(--ol); paint-order: stroke fill; text-shadow: none; }
+.version, .chip { background: linear-gradient(180deg, #fffdf6, #f3e4c9); }
+.sec-title .ic { background: radial-gradient(circle at 50% 30%, #fff 0 30%, #f6e6cb 100%); }
+.tv-steps li { background: linear-gradient(180deg, #fffaf0, #fbeed8); }

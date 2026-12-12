@@ -4,6 +4,7 @@ import Peer from 'peerjs';
 import { Capacitor } from '@capacitor/core';
 import { CHEFS } from '../game/data.js';
 import { chefFaceSVG } from '../common/chefs.js';
+import { artImg, faceURL } from '../common/artimg.js';
 import { ICONS, UI } from '../common/art.js';
 import { PEER_PREFIX, PEER_OPTS } from '../common/net.js';
 import { initAudio, sfx } from '../common/audio.js';
@@ -38,7 +39,7 @@ nameInput.value = st.name;
 function renderPick() {
   $('#chef-pick').innerHTML = CHEFS.map((c) => {
     const taken = st.taken.includes(c.id) && !(st.joined && c.id === st.chef);
-    return `<button class="pick ${c.id === st.chef ? 'sel' : ''} ${taken ? 'taken' : ''}" data-chef="${c.id}" aria-label="${c.name}">${chefFaceSVG(c.id)}</button>`;
+    return `<button class="pick ${c.id === st.chef ? 'sel' : ''} ${taken ? 'taken' : ''}" data-chef="${c.id}" aria-label="${c.name}" style="--c:${c.color}">${artImg(faceURL(c.id), chefFaceSVG(c.id), 'face')}<b>${c.name}</b></button>`;
   }).join('');
   $('#btn-join').textContent = st.joined ? 'חזרה לשלט' : 'הצטרפות';
 }
@@ -223,7 +224,7 @@ function showJoin() {
 }
 function renderWho() {
   const c = CHEFS[st.chef];
-  $('#who-face').innerHTML = chefFaceSVG(st.chef);
+  $('#who-face').innerHTML = artImg(faceURL(st.chef), chefFaceSVG(st.chef), 'face');
   $('#who-name').textContent = st.name;
   document.body.style.setProperty('--chef', c.color);
   document.body.style.setProperty('--chef-dark', c.dark);

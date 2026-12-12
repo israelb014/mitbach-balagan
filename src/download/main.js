@@ -2,6 +2,7 @@ import '../common/common.css';
 import './download.css';
 import QRCode from 'qrcode';
 import { chefSVG } from '../common/chefs.js';
+import { artImg, chefURL, artURL } from '../common/artimg.js';
 import { REPO, PAGES_URL } from '../common/net.js';
 
 const $ = (s) => document.querySelector(s);
@@ -39,7 +40,9 @@ const ICON = {
 document.querySelectorAll('[data-icon]').forEach((n) => (n.innerHTML = ICON[n.dataset.icon] || ''));
 
 // ------------------------------------------------------------ chefs
-$('#chefs').innerHTML = [0, 1, 2, 3].map((i) => `<div class="chef-wrap" style="--d:${i * 0.12}s">${chefSVG(i, { pose: i % 2 ? 'wave' : 'up' })}</div>`).join('');
+$('#chefs').innerHTML = [0, 1, 2, 3].map((i) => `<div class="chef-wrap" style="--d:${i * 0.12}s">${artImg(chefURL(i, i % 2 ? 'idle' : 'cheer'), chefSVG(i, { pose: i % 2 ? 'wave' : 'up' }), 'chef')}</div>`).join('');
+// the painted kitchen behind the page
+document.querySelector('.bg-glow').style.setProperty('--paint', `url("${new URL(artURL('backgrounds/kitchen_belt.jpg'), location.href).href}")`);
 
 // ------------------------------------------------------------ platforms
 const PLATFORMS = [

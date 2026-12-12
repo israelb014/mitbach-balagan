@@ -432,3 +432,138 @@ body.tv [data-act="fullscreen"], body.tv #dl-link { display: none !important; }
 /* buttons inside a clipped group (difficulty switch): ring drawn inside */
 body.navon .seg button.tvf { outline-offset: calc(-8px / var(--ui-scale, 1)); scale: 1; filter: none; }
 body.navon .seg:has(.tvf) { filter: drop-shadow(0 0 calc(14px / var(--ui-scale, 1)) rgba(242, 183, 5, .9)); }
+
+/* ================================================= v1.1 PAINTED LOOK
+   Warm cozy kitchen: painted backgrounds behind the menus, rounded glossy cards (one corner radius),
+   chunky glossy buttons, soft radial glow, bold outlined Hebrew where text sits on art. */
+#stage { background: #f3dcb6; }
+.paint-bg { position: absolute; inset: 0; background-size: cover; background-position: center; pointer-events: none; }
+.paint-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 44%, rgba(255,246,226,.55) 0%, rgba(255,236,200,.25) 45%, rgba(120,62,20,.38) 100%); }
+.paint-bg.soft { filter: blur(3px) saturate(1.05); transform: scale(1.03); }
+#scr-lobby, #scr-select, #scr-complete { background: none; }
+.glow { background: radial-gradient(ellipse at 50% 42%, rgba(255,250,232,.75), rgba(255,240,210,0) 58%); }
+
+.card {
+  background: linear-gradient(180deg, #fffdf6 0%, var(--card) 55%, var(--card-2) 100%);
+  border: 7px solid var(--ol); border-radius: var(--r-card);
+  box-shadow: 0 10px 0 var(--ol), var(--shadow-soft), inset 0 4px 0 rgba(255,255,255,.9);
+}
+.title { -webkit-text-stroke: 16px var(--ol); text-shadow: 0 10px 0 var(--ol), 0 18px 30px rgba(74,40,14,.35); }
+
+/* lobby */
+.logo span { text-shadow: 0 14px 0 var(--ol), 0 26px 36px rgba(74,40,14,.35); }
+.join-card { border-radius: var(--r-card); background: linear-gradient(180deg, #fffdf6 0%, var(--card) 55%, var(--card-2) 100%); box-shadow: 0 12px 0 var(--ol), var(--shadow-soft), inset 0 4px 0 #fff; }
+.qr { border-radius: 26px; box-shadow: inset 0 0 0 4px #fff; }
+.room-code { text-shadow: 0 6px 0 var(--ol); }
+.net-status { background: #f6e6c9; border: 3px solid rgba(59,36,22,.25); }
+.slot .ring { background: radial-gradient(circle at 50% 40%, rgba(255,250,238,.85), rgba(255,236,206,.55)); border-color: rgba(59,36,22,.4); }
+.slot .ring img.face { width: 100%; height: 100%; object-fit: contain; }
+.slot.on .ring {
+  border: 7px solid var(--ol); border-radius: 50%; overflow: visible;
+  background: radial-gradient(circle at 50% 38%, #fffaf0 0 46%, var(--c, #f4d9ad) 47% 100%);
+  box-shadow: 0 8px 0 var(--ol), var(--shadow-soft);
+}
+.slot.on .ring img.face { width: 112%; height: 112%; margin-top: -16%; filter: drop-shadow(0 4px 0 rgba(59,36,22,.35)); }
+.slot.empty .silhouette { width: 78%; height: 78%; opacity: .3; filter: grayscale(1) brightness(.25); }
+.slot.empty .silhouette img { width: 100%; height: 100%; object-fit: contain; }
+.slot .src, .slot .kick { box-shadow: 0 4px 0 var(--ol); z-index: 2; }
+.local-hint { background: linear-gradient(180deg, #fffdf6, var(--card)); box-shadow: 0 6px 0 var(--ol), var(--shadow-soft); }
+.hint-pill { background: linear-gradient(180deg, #fffdf6, var(--card)); box-shadow: 0 6px 0 var(--ol), var(--shadow-soft); }
+
+/* character select */
+.sel-join { border-radius: 26px; background: linear-gradient(180deg, #fffdf6, var(--card-2)); box-shadow: 0 6px 0 var(--ol), var(--shadow-soft); }
+.ped .tag { border-radius: 22px; background-image: linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,0) 55%); -webkit-text-stroke: 7px var(--ol); paint-order: stroke fill; box-shadow: 0 6px 0 var(--ol), var(--shadow-soft); }
+.ped .ped-chef { height: 300px; }
+.ped .ped-chef img.chef { width: auto; height: 282px; margin: 4px auto 0; display: block; filter: drop-shadow(0 10px 8px rgba(74,40,14,.3)); transform-origin: 50% 100%; }
+.ped.joined:not(.ready) .ped-chef img.chef { animation: breathe 2.4s ease-in-out infinite; }
+.ped.ready .ped-chef img.chef { animation: hop .6s ease-in-out infinite; }
+.ped .cyl .body { background: linear-gradient(90deg, rgba(0,0,0,.16), rgba(255,255,255,.28) 28%, rgba(255,255,255,.05) 60%, rgba(0,0,0,.22)), var(--c); }
+.ped .cyl .top { background: radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--c), #fff 55%), color-mix(in srgb, var(--c), #fff 18%)); }
+.ped .arrow, .ped .ped-x { background: radial-gradient(circle at 50% 30%, #fff 0 30%, #f6e6cb 100%); }
+.ped .dev, .ped .ready-ask { background: linear-gradient(180deg, #fffdf6, var(--card)); }
+.ped .ready-badge { background: linear-gradient(180deg, color-mix(in srgb, var(--mint), #fff 30%), var(--mint)); -webkit-text-stroke: 6px var(--ol); paint-order: stroke fill; }
+.ped.empty .join-plus { background: rgba(255,250,238,.55); }
+.ped.empty .join-txt { color: #fff; -webkit-text-stroke: 7px var(--ol); paint-order: stroke fill; }
+@keyframes breathe { 50% { transform: scale(1.02, .975) rotate(-1deg); } }
+
+/* map */
+.map-bg img.map-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.map-bg svg.map-path { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map-bg::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(255,255,240,.12), rgba(40,60,10,.22) 100%); }
+.bubble {
+  background: radial-gradient(circle at 36% 28%, #fff 0 10%, color-mix(in srgb, var(--bc), #fff 30%) 11% 40%, var(--bc) 70%, color-mix(in srgb, var(--bc), #000 15%) 100%);
+  box-shadow: 0 10px 0 var(--ol), 0 18px 26px rgba(30,50,10,.4), inset 0 -10px 0 rgba(0,0,0,.12);
+  --bc: #6cc3f5;
+}
+.bubble.carousel { --bc: #ffad45; background: radial-gradient(circle at 36% 28%, #fff 0 10%, color-mix(in srgb, var(--bc), #fff 30%) 11% 40%, var(--bc) 70%, color-mix(in srgb, var(--bc), #000 15%) 100%); }
+.bubble.done { --bc: #3dbb7b; background: radial-gradient(circle at 36% 28%, #fff 0 10%, color-mix(in srgb, var(--bc), #fff 30%) 11% 40%, var(--bc) 70%, color-mix(in srgb, var(--bc), #000 15%) 100%); }
+.bubble.locked { --bc: #bdb4a6; background: radial-gradient(circle at 36% 28%, #fff 0 10%, color-mix(in srgb, var(--bc), #fff 30%) 11% 40%, var(--bc) 70%, color-mix(in srgb, var(--bc), #000 15%) 100%); }
+.bubble .stars { filter: drop-shadow(0 3px 0 var(--ol)); }
+.map-chef { width: auto; margin: -232px 0 0 46px; }
+.map-chef img.chef { height: 190px; width: auto; animation: hop .7s ease-in-out infinite; filter: drop-shadow(0 8px 6px rgba(30,50,10,.35)); }
+.map-title { top: 22px; }
+
+/* HUD */
+.order { border-radius: 26px; background: linear-gradient(180deg, #fffdf6, var(--card) 60%, var(--card-2)); box-shadow: 0 8px 0 var(--ol), var(--shadow-soft), inset 0 3px 0 #fff; }
+.order img.dish { width: 118px; height: 112px; object-fit: contain; margin-top: 2px; filter: drop-shadow(0 4px 3px rgba(74,40,14,.25)); }
+.order .parts span img, .order .parts span svg { width: 38px; height: 38px; object-fit: contain; }
+.order.travel { background: linear-gradient(180deg, #fffbe0, #fff0b0); }
+.score-pill { background: linear-gradient(180deg, #fffdf6, var(--card) 60%, var(--card-2)); box-shadow: 0 7px 0 var(--ol), var(--shadow-soft), inset 0 3px 0 #fff; }
+.timer { filter: drop-shadow(0 7px 0 var(--ol)) drop-shadow(0 14px 16px rgba(74,40,14,.25)); }
+.banner, #countdown { text-shadow: 0 14px 0 var(--ol), 0 24px 40px rgba(74,40,14,.4); }
+.tut { border-radius: var(--r-card); background: linear-gradient(180deg, #fffdf6, var(--card) 60%, var(--card-2)); box-shadow: 0 10px 0 var(--ol), var(--shadow-soft); }
+.tut.step1 { background: linear-gradient(180deg, #fffbe6, #fff0b8); }
+.tut.step2 { background: linear-gradient(180deg, #f2fff7, #d4f5e3); }
+.tut-pics img { width: 96px; height: 96px; object-fit: contain; }
+
+/* results */
+.big-stars .st svg { filter: drop-shadow(0 10px 0 var(--ol)) drop-shadow(0 20px 26px rgba(74,40,14,.35)); }
+.big-stars .st.on { animation: starIn .7s cubic-bezier(.3,1.8,.5,1) forwards, starGlow 1.6s 1s ease-in-out infinite; }
+@keyframes starGlow { 50% { filter: brightness(1.12); } }
+.celebrate { top: 330px; gap: 44px; align-items: flex-end; }
+.cel-chef { position: relative; display: flex; flex-direction: column; align-items: center; animation: celIn .6s calc(.15s * var(--i)) cubic-bezier(.3,1.7,.5,1) both; }
+.cel-chef img.chef { height: 300px; width: auto; transform-origin: 50% 100%; animation: cheer .55s calc(-.17s * var(--i)) ease-in-out infinite alternate; filter: drop-shadow(0 12px 10px rgba(74,40,14,.35)); }
+.cel-chef b { margin-top: 10px; font-size: 34px; font-weight: 900; color: #fff; background: var(--c); border: 5px solid var(--ol); border-radius: 18px; padding: 0 18px 4px; box-shadow: 0 5px 0 var(--ol); -webkit-text-stroke: 6px var(--ol); paint-order: stroke fill; white-space: nowrap; }
+.celebrate .chef { width: auto; }
+@keyframes celIn { from { transform: translateY(120px) scale(.5); opacity: 0; } }
+.served-line > div { background: linear-gradient(180deg, #fffdf6, var(--card)); box-shadow: 0 6px 0 var(--ol), var(--shadow-soft); }
+.bravo { top: 690px; text-shadow: 0 14px 0 var(--ol), 0 26px 40px rgba(74,40,14,.4); }
+.served-line { top: 872px; }
+
+/* overlays */
+.overlay { background: radial-gradient(ellipse at 50% 50%, rgba(59,36,22,.35), rgba(40,22,10,.7)); backdrop-filter: blur(4px); }
+.panel { border-radius: var(--r-card); background: linear-gradient(180deg, #fffdf6 0%, var(--card) 55%, var(--card-2) 100%); box-shadow: 0 14px 0 var(--ol), 0 30px 60px rgba(30,14,4,.45), inset 0 5px 0 #fff; }
+.panel h2 { color: #fff; -webkit-text-stroke: 14px var(--ol); paint-order: stroke fill; text-shadow: 0 8px 0 var(--ol); }
+.set-row { border-bottom: 4px dashed #e7d0ac; }
+.seg { box-shadow: 0 6px 0 var(--ol), var(--shadow-soft); }
+.seg button { background: linear-gradient(180deg, #fffdf6, #f3e4c9); }
+.seg button.on { background: linear-gradient(180deg, color-mix(in srgb, var(--mint), #fff 30%), var(--mint)); -webkit-text-stroke: 6px var(--ol); paint-order: stroke fill; }
+.toggle { background: linear-gradient(180deg, #cfc4b2, #e3d9c8); box-shadow: 0 6px 0 var(--ol), inset 0 4px 6px rgba(0,0,0,.15); }
+.toggle.on { background: linear-gradient(180deg, color-mix(in srgb, var(--mint), #000 8%), color-mix(in srgb, var(--mint), #fff 25%)); }
+.toggle i { background: radial-gradient(circle at 50% 30%, #fff 0 40%, #f0e2c8 100%); }
+
+/* the on-screen action button: glossy */
+.act-btn { background: radial-gradient(circle at 50% 26%, color-mix(in srgb, var(--chef) 45%, #fff) 0%, var(--chef) 58%, color-mix(in srgb, var(--chef), #000 18%) 100%); }
+.act-btn::before { content: ''; position: absolute; left: 18%; right: 18%; top: 7%; height: 30%; border-radius: 50%; background: linear-gradient(180deg, rgba(255,255,255,.7), rgba(255,255,255,0)); pointer-events: none; }
+
+/* focus ring also bounces the painted chefs */
+body.navon .tvf img.chef { animation: tvBounce .55s cubic-bezier(.3,1.9,.5,1); }
+/* map: the title sits in the sky at the top right, the chef stands beside the chosen stop */
+.map-title { top: 18px; left: auto; right: 70px; font-size: 84px; }
+.map-chef { margin: -178px 0 0 66px; }
+.map-chef img.chef { height: 176px; }
+/* results: stars, then the cheering chefs with their names, then the big bravo */
+.big-stars { top: 26px; }
+.big-stars .st { width: 210px; height: 210px; }
+.big-stars .st:nth-child(2) { width: 260px; height: 260px; margin-bottom: 36px; }
+.celebrate { top: 320px; }
+.cel-chef img.chef { height: 250px; }
+.bravo { top: 656px; }
+.served-line { top: 846px; }
+/* lobby: room for the names above the start button */
+.slots { top: 628px; }
+.slot .ring { width: 168px; height: 168px; }
+.slot .nm { margin-top: 2px; height: 40px; font-size: 30px; }
+.celebrate { top: 346px; }
+.cel-chef img.chef { height: 236px; }
+.cel-chef b { margin-top: 6px; }
