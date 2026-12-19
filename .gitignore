@@ -13,3 +13,11 @@ android/local.properties
 monkey-out/
 dist-test
 android/app/src/main/res/drawable-xhdpi/banner.png
+
+# Signing keys and secrets never go in the repo (CI reads them from GitHub Secrets)
+*.jks
+*.keystore
+*.p12
+*.lineage
+.env
+.env.*

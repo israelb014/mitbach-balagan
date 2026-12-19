@@ -16,18 +16,9 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    signingConfigs {
-        release {
-            // Hobby project: the release keystore lives in the repo so every CI build has the same signature.
-            storeFile file("release.keystore")
-            storePassword System.getenv("KEYSTORE_PASSWORD") ?: "mitbach-balagan-2026"
-            keyAlias System.getenv("KEY_ALIAS") ?: "mitbach"
-            keyPassword System.getenv("KEY_PASSWORD") ?: "mitbach-balagan-2026"
-        }
-    }
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            // Unsigned here: CI signs the APK afterwards with scripts/sign-apk.sh (key rotation, v3 lineage).
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
