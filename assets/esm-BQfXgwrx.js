@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./web-CurnTD6K.js","./bundler-DaRUhmEr.js","./rolldown-runtime-BLXQ4ufn.js","./net-pk5Og_cC.js","./net-Bs6tQ5TY.css"])))=>i.map(i=>d[i]);
+import{E as e,a as t}from"./bundler-DaRUhmEr.js";var n=e(`ScreenOrientation`,{web:()=>t(()=>import(`./web-CurnTD6K.js`).then(e=>new e.ScreenOrientationWeb),__vite__mapDeps([0,1,2,3,4]),import.meta.url)});export{n as ScreenOrientation};

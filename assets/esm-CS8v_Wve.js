@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./web-CQmW7hd7.js","./bundler-DaRUhmEr.js","./rolldown-runtime-BLXQ4ufn.js","./net-pk5Og_cC.js","./net-Bs6tQ5TY.css"])))=>i.map(i=>d[i]);
+import{E as e,a as t}from"./bundler-DaRUhmEr.js";var n=e(`App`,{web:()=>t(()=>import(`./web-CQmW7hd7.js`).then(e=>new e.AppWeb),__vite__mapDeps([0,1,2,3,4]),import.meta.url)});export{n as App};
